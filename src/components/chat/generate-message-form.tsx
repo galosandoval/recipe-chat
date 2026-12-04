@@ -10,7 +10,7 @@ import {
   InputGroupButton,
   InputGroupTextarea
 } from '~/components/ui/input-group'
-import { PlusIcon, SendIcon, StopCircleIcon } from 'lucide-react'
+import { SendIcon, StopCircleIcon } from 'lucide-react'
 
 /**
  * Stable id on the composer input so surfaces that don't own it — the signed-out
@@ -19,21 +19,14 @@ import { PlusIcon, SendIcon, StopCircleIcon } from 'lucide-react'
  */
 export const CHAT_COMPOSER_INPUT_ID = 'chat-composer-input'
 
-export function GenerateMessageForm({
-  allowNewChat
-}: {
-  allowNewChat?: boolean
-}) {
+export function GenerateMessageForm() {
   const t = useTranslations()
   const input = useChatStore((s) => s.input)
   const messages = useChatStore((s) => s.messages)
-  const chatId = useChatStore((s) => s.chatId)
-  const reset = useChatStore((s) => s.reset)
   const setInput = useChatStore((s) => s.setInput)
   const { isStreaming, sendMessage, stop } = useChatSessionContext()
 
   const context = useChatDrawerStore((s) => s.context)
-  const showNewChat = allowNewChat && (Boolean(chatId) || messages.length > 0)
   const canSend = Boolean(input.trim()) && !isStreaming
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -70,25 +63,6 @@ export function GenerateMessageForm({
       className='px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]'
     >
       <InputGroup className='bg-background rounded-xl'>
-        {showNewChat && (
-          <InputGroupAddon
-            align='inline-start'
-            className='self-end p-1 has-[>button]:ml-0'
-          >
-            <InputGroupButton
-              onClick={() => {
-                stop()
-                reset()
-              }}
-              aria-label={t.chat.newChat}
-              title={t.chat.newChat}
-              size='icon-sm'
-              className='size-11 rounded-lg'
-            >
-              <PlusIcon />
-            </InputGroupButton>
-          </InputGroupAddon>
-        )}
         <InputGroupTextarea
           id={CHAT_COMPOSER_INPUT_ID}
           aria-label={placeholder}
