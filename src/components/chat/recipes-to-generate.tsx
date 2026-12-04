@@ -4,6 +4,7 @@ import type { RecipeDTO } from '~/schemas/chats-schema'
 import { GenerateRecipeButton } from './generate-recipe-button'
 import { RecipeOptionCard } from './recipe-option-card'
 import { useState } from 'react'
+import { useTranslations } from '~/hooks/use-translations'
 
 export function RecipesToGenerate({ recipes }: { recipes: RecipeDTO[] }) {
   const { isStreaming } = useChatSessionContext()
@@ -39,10 +40,21 @@ function Recipe({
   isStreaming: boolean
   isGenerated: boolean
 }) {
+  const t = useTranslations()
+  const mainIngredients = recipe.mainIngredients
+    .map((ingredient) => ingredient.trim())
+    .filter(Boolean)
+    .join(', ')
+
   return (
     <RecipeOptionCard
       name={recipe.name}
       description={recipe.description}
+      mainIngredients={
+        mainIngredients
+          ? t.chat.replace('recipeOptionMainIngredients', mainIngredients)
+          : undefined
+      }
       action={
         !isGenerated && (
           <GenerateButton

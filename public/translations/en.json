@@ -218,6 +218,7 @@
     "chats": "Recent chats",
     "noChats": "No chats found. Start a new chat by asking about a recipe",
     "generateRecipe": "Generate a recipe for ",
+    "recipeOptionMainIngredients": "Main ingredients: $1",
     "generatedRecipe": "Generated $1!",
     "generatingRecipe": "Generating full recipe for $1...",
     "generationIncomplete": "Recipe generation incomplete — please try again.",
