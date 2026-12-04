@@ -59,18 +59,20 @@ function NewChatButton() {
   if (!chatId && messages.length === 0) return null
 
   return (
-    <Button
-      type='button'
-      variant='ghost'
-      className='ms-auto me-3 h-11 shrink-0 px-2'
-      onClick={() => {
-        stop()
-        reset()
-      }}
-    >
-      <PlusIcon aria-hidden='true' />
-      {t.chat.newChat}
-    </Button>
+    <div className='ms-auto me-3 shrink-0 px-2 py-1'>
+      <Button
+        type='button'
+        variant='ghost'
+        size='sm'
+        onClick={() => {
+          stop()
+          reset()
+        }}
+      >
+        <PlusIcon aria-hidden='true' />
+        {t.chat.newChat}
+      </Button>
+    </div>
   )
 }
 
