@@ -13,11 +13,12 @@ import {
   MessageScrollerViewport
 } from '~/components/ui/message-scroller'
 import { useTranslations } from '~/hooks/use-translations'
-import { ArrowDownIcon } from 'lucide-react'
+import { ArrowDownIcon, PlusIcon } from 'lucide-react'
 import { useChatStore } from './chat-store'
 import type { MessageWithRecipes } from '~/schemas/chats-schema'
 import { Message } from './message'
-import { ChatSessionProvider } from './use-chat-session'
+import { ChatSessionProvider, useChatSessionContext } from './use-chat-session'
+import { Button } from '~/components/ui/button'
 import { BottomActiveFilters } from './bottom-active-filters'
 import { GenerateMessageForm } from './generate-message-form'
 import { AnimatePresence } from '~/components/motion/animate-presence'
@@ -37,11 +38,39 @@ export function ChatSurface({
         </div>
         {aboveComposer}
         <div className='bg-background z-20 mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl'>
-          <BottomActiveFilters />
-          <GenerateMessageForm allowNewChat={allowNewChat} />
+          <div className='flex items-center empty:hidden'>
+            <div className='min-w-0 flex-1 empty:hidden'>
+              <BottomActiveFilters />
+            </div>
+            {allowNewChat && <NewChatButton />}
+          </div>
+          <GenerateMessageForm />
         </div>
       </div>
     </ChatSessionProvider>
+  )
+}
+
+function NewChatButton() {
+  const t = useTranslations()
+  const { chatId, messages, reset } = useChatStore()
+  const { stop } = useChatSessionContext()
+
+  if (!chatId && messages.length === 0) return null
+
+  return (
+    <Button
+      type='button'
+      variant='ghost'
+      className='ms-auto me-3 h-11 shrink-0 px-2'
+      onClick={() => {
+        stop()
+        reset()
+      }}
+    >
+      <PlusIcon aria-hidden='true' />
+      {t.chat.newChat}
+    </Button>
   )
 }
 
