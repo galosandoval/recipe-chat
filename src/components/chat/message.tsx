@@ -3,8 +3,6 @@ import { cn } from '~/lib/utils'
 import type { MessageWithRecipes } from '~/schemas/chats-schema'
 import { CollapsableRecipe } from './collapsable-recipe'
 import { RecipesToGenerate } from './recipes-to-generate'
-import { useTranslations } from '~/hooks/use-translations'
-import { useChatStore } from './chat-store'
 import { GenerateStatusAppMessage, ToolResultAppMessage } from './app-message'
 import { Bubble, BubbleContent } from '~/components/ui/bubble'
 import {
@@ -19,40 +17,25 @@ import remarkBreaks from 'remark-breaks'
 
 export function Message({
   message,
-  isLastMessage
+  generationStatus,
+  hideAssistantContent
 }: {
   message: MessageWithRecipes
-  isLastMessage: boolean
+  generationStatus?: { name: string; isStreaming: boolean }
+  hideAssistantContent: boolean
 }) {
   if (message.role === 'assistant') {
-    return <AssistantMessage message={message} />
+    return (
+      <AssistantMessage message={message} hideContent={hideAssistantContent} />
+    )
   }
 
-  return <UserMessage message={message} isLastMessage={isLastMessage} />
-}
-
-function UserMessage({
-  message,
-  isLastMessage
-}: {
-  message: MessageWithRecipes
-  isLastMessage: boolean
-}) {
-  const t = useTranslations()
-  const storeMessages = useChatStore((state) => state.messages)
-  const allRecipes = storeMessages.flatMap((m) => m.recipes)
-
-  const foundMessage = allRecipes.find((r) =>
-    message.content.includes(`${t.chat.generateRecipe} ${r.name}`)
-  )
-  const isStreaming = useChatStore((state) => state.isStreaming)
-
-  if (foundMessage) {
+  if (generationStatus) {
     return (
       <FadeIn>
         <GenerateStatusAppMessage
-          recipeName={foundMessage.name}
-          isStreaming={isStreaming && isLastMessage}
+          recipeName={generationStatus.name}
+          isStreaming={generationStatus.isStreaming}
         />
       </FadeIn>
     )
@@ -196,19 +179,26 @@ export function stabilizePartialMarkdown(content: string): string {
   }, content)
 }
 
-export function AssistantMessage({ message }: { message: MessageWithRecipes }) {
+function AssistantMessage({
+  message,
+  hideContent
+}: {
+  message: MessageWithRecipes
+  hideContent: boolean
+}) {
   const actionResults = message.toolInvocations?.filter(
     (tool) =>
       (tool.toolName === 'editRecipe' || tool.toolName === 'addNote') &&
       tool.result
   )
   const recipes = message.recipes ?? []
+  const content = hideContent ? '' : message.content
 
-  if (!message.content && !recipes.length && !actionResults?.length) return null
+  if (!content && !recipes.length && !actionResults?.length) return null
 
   return (
     <FadeIn>
-      <ChatMessage content={message.content} icon={<BotMessageSquareIcon />}>
+      <ChatMessage content={content} icon={<BotMessageSquareIcon />}>
         {recipes.length === 1 && <CollapsableRecipe recipe={recipes[0]} />}
         {recipes.length > 1 && <RecipesToGenerate recipes={recipes} />}
         {actionResults?.map((tool, index) => (

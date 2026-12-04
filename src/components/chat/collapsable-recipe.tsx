@@ -28,7 +28,7 @@ export function CollapsableRecipe({ recipe }: { recipe: RecipeDTO }) {
 
   return (
     <Card
-      className='mt-3 w-full rounded-md'
+      className='w-full rounded-md'
       footer={
         <div className='flex w-full justify-between'>
           <Button

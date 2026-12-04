@@ -118,7 +118,18 @@ function ChatTranscript() {
 }
 
 function Messages({ data }: { data: MessageWithRecipes[] }) {
+  const t = useTranslations()
   const isStreaming = useChatStore((s) => s.isStreaming)
+  const recipeNames = data.flatMap((message) =>
+    message.recipes.map((recipe) => recipe.name)
+  )
+  const generationNames = data.map((message) =>
+    message.role === 'user'
+      ? recipeNames.find((name) =>
+          message.content.startsWith(`${t.chat.generateRecipe} ${name}:`)
+        )
+      : undefined
+  )
   const lastUserMessageIndex = data.reduceRight(
     (found, msg, j) => (found !== -1 ? found : msg.role === 'user' ? j : -1),
     -1
@@ -126,6 +137,7 @@ function Messages({ data }: { data: MessageWithRecipes[] }) {
   const last = data.at(-1)
   const isLoading =
     isStreaming &&
+    !generationNames[lastUserMessageIndex] &&
     !!last &&
     (last.role === 'user' ||
       (last.role === 'assistant' && !last.content && !last.recipes?.length))
@@ -136,6 +148,21 @@ function Messages({ data }: { data: MessageWithRecipes[] }) {
         {data.map((message, index) => {
           const id = message.id || String(index)
           const isLastUserMessage = lastUserMessageIndex === index
+          const generationName = generationNames[index]
+          const isGenerating = isStreaming && isLastUserMessage
+          const reply = data[index + 1]
+          const hasGeneratedRecipe =
+            reply?.role === 'assistant' &&
+            reply.recipes.length === 1 &&
+            reply.recipes[0].name === generationName
+          const showGenerationStatus =
+            generationName && (isGenerating || hasGeneratedRecipe)
+          const expandedRecipeName = generationNames[index - 1]
+          const hideAssistantContent =
+            !!expandedRecipeName &&
+            ((isStreaming && lastUserMessageIndex === index - 1) ||
+              (message.recipes.length === 1 &&
+                message.recipes[0].name === expandedRecipeName))
 
           return (
             <MessageScrollerItem
@@ -143,7 +170,15 @@ function Messages({ data }: { data: MessageWithRecipes[] }) {
               messageId={id}
               scrollAnchor={isLastUserMessage}
             >
-              <Message message={message} isLastMessage={isLastUserMessage} />
+              <Message
+                message={message}
+                generationStatus={
+                  showGenerationStatus
+                    ? { name: generationName, isStreaming: isGenerating }
+                    : undefined
+                }
+                hideAssistantContent={hideAssistantContent}
+              />
             </MessageScrollerItem>
           )
         })}

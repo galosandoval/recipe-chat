@@ -3,7 +3,6 @@ import { useChatSessionContext } from './use-chat-session'
 import type { RecipeDTO } from '~/schemas/chats-schema'
 import { GenerateRecipeButton } from './generate-recipe-button'
 import { RecipeOptionCard } from './recipe-option-card'
-import { useState } from 'react'
 import { useTranslations } from '~/hooks/use-translations'
 
 export function RecipesToGenerate({ recipes }: { recipes: RecipeDTO[] }) {
@@ -81,17 +80,10 @@ function GenerateButton({
   recipeDescription: string
 }) {
   const { generateRecipe } = useChatSessionContext()
-  const [isLoading, setIsLoading] = useState(false)
-
-  const handleGenerate = () => {
-    setIsLoading(true)
-    generateRecipe(recipeId, recipeName, recipeDescription)
-  }
   return (
     <GenerateRecipeButton
       disabled={disabled}
-      isLoading={disabled && isLoading}
-      onClick={handleGenerate}
+      onClick={() => generateRecipe(recipeId, recipeName, recipeDescription)}
     />
   )
 }

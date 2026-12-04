@@ -10,12 +10,10 @@ import { useTranslations } from '~/hooks/use-translations'
  */
 export function GenerateRecipeButton({
   disabled,
-  isLoading,
   onClick,
   isDecorative
 }: {
   disabled?: boolean
-  isLoading?: boolean
   onClick?: () => void
   /**
    * For a card that only shows what the chat returns: nothing happens on press,
@@ -32,7 +30,6 @@ export function GenerateRecipeButton({
       variant='outline'
       icon={<SendIcon className='size-4' />}
       disabled={disabled}
-      isLoading={isLoading}
       onClick={onClick}
       aria-hidden={isDecorative}
       tabIndex={isDecorative ? -1 : undefined}
