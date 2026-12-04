@@ -2,6 +2,8 @@
 
 import { useSession } from 'next-auth/react'
 import { useState } from 'react'
+import { useIsMutating } from '@tanstack/react-query'
+import { getMutationKey } from '@trpc/react-query'
 import { toast } from '~/components/toast'
 import { useTranslations } from '~/hooks/use-translations'
 import { api } from '~/trpc/react'
@@ -84,8 +86,15 @@ function ActionButton({
   const isAuthenticated = status === 'authenticated'
   const utils = api.useUtils()
   const isStreaming = useChatStore((state) => state.isStreaming)
-  const isUpsertingMessages = utils.chats.upsert.isMutating()
-  const isSavingGenerated = utils.chats.generated.isMutating()
+  const upsertingMessages = useIsMutating({
+    mutationKey: getMutationKey(api.chats.upsert),
+    exact: true
+  })
+  const savingGenerated = useIsMutating({
+    mutationKey: getMutationKey(api.chats.generated),
+    exact: true
+  })
+  const isChatBusy = isStreaming || upsertingMessages > 0 || savingGenerated > 0
 
   const { mutate: saveRecipe, isPending } = api.recipes.save.useMutation({
     async onSuccess(_newRecipe, _messageId) {
@@ -126,9 +135,7 @@ function ActionButton({
         className='mt-2'
         variant='outline'
         size='sm'
-        disabled={
-          isStreaming || isUpsertingMessages > 0 || isSavingGenerated > 0
-        }
+        disabled={isChatBusy}
         isLoading={isPending}
         onClick={handleSaveRecipe}
         icon={<SaveIcon className='size-4' />}
@@ -141,9 +148,7 @@ function ActionButton({
       <Button
         variant='outline'
         className='mt-2'
-        disabled={
-          isStreaming || isUpsertingMessages > 0 || isSavingGenerated > 0
-        }
+        disabled={isChatBusy}
         onClick={handleGoToRecipe}
         size='sm'
         isLoading={isNavigating}
