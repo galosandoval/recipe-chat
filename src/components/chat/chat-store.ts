@@ -23,7 +23,6 @@ type ChatStore = {
 
   // Actions
   setInput: (input: string) => void
-  handleInputChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   addMessage: (message: MessageWithRecipes) => void
   setMessages: (messages: MessageWithRecipes[]) => void
   clearMessages: () => void
@@ -55,10 +54,6 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 
   // Actions
   setInput: (input: string) => set({ input }),
-
-  handleInputChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-    set({ input: e.target.value })
-  },
 
   addMessage: (message: MessageWithRecipes) => {
     const { messages } = get()

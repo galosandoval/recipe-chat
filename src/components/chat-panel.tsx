@@ -5,10 +5,7 @@ import { Drawer as DrawerPrimitive } from 'vaul'
 import { useChatDrawerStore } from '~/components/chat/chat-drawer-store'
 import type { ChatContext } from '~/schemas/chats-schema'
 import { useChatStore } from '~/components/chat/chat-store'
-import { Interface } from '~/components/chat/interface'
-import { BottomActiveFilters } from '~/components/chat/bottom-active-filters'
-import { GenerateMessageForm } from '~/components/chat/generate-message-form'
-import { ChatSessionProvider } from '~/components/chat/use-chat-session'
+import { ChatSurface } from '~/components/chat/chat-surface'
 import { Button } from '~/components/button'
 import { useRegisterFab } from '~/components/fab-stack/use-register-fab'
 
@@ -65,22 +62,7 @@ export function ChatPanel() {
             </div>
           </div>
 
-          <ChatSessionProvider>
-            <div className='flex min-h-0 flex-1 flex-col'>
-              {/* See `~/app/chat.tsx`: this wrapper only constrains height —
-                  the one scroller, shared by both chat states, lives in
-                  {@link ScrollToBottomProvider}. In the drawer there is no
-                  outer scroller behind it to absorb any spill. */}
-              <div className='min-h-0 flex-1'>
-                <Interface />
-              </div>
-
-              <div className='shrink-0'>
-                <BottomActiveFilters />
-                <GenerateMessageForm />
-              </div>
-            </div>
-          </ChatSessionProvider>
+          <ChatSurface />
         </DrawerPrimitive.Content>
       </DrawerPrimitive.Portal>
     </DrawerPrimitive.Root>
