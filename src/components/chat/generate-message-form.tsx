@@ -4,9 +4,12 @@ import { useTranslations } from '~/hooks/use-translations'
 import { useChatStore } from './chat-store'
 import { useChatSessionContext } from './use-chat-session'
 import { useChatDrawerStore } from './chat-drawer-store'
-import { Button } from '~/components/button'
-import { Input } from '~/components/ui/input'
-import { BottomBar } from '~/components/bottom-bar'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea
+} from '~/components/ui/input-group'
 import { SendIcon, StopCircleIcon } from 'lucide-react'
 
 /**
@@ -20,19 +23,28 @@ export function GenerateMessageForm() {
   const t = useTranslations()
   const input = useChatStore((s) => s.input)
   const messages = useChatStore((s) => s.messages)
-  const handleInputChange = useChatStore((s) => s.handleInputChange)
+  const setInput = useChatStore((s) => s.setInput)
   const { isStreaming, sendMessage, stop } = useChatSessionContext()
+
+  const context = useChatDrawerStore((s) => s.context)
+  const canSend = Boolean(input.trim()) && !isStreaming
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (isStreaming) {
-      stop()
-    } else if (input.trim()) {
-      sendMessage(input)
-    }
+    if (canSend) sendMessage(input)
   }
 
-  const context = useChatDrawerStore((s) => s.context)
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key !== 'Enter' ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    )
+      return
+
+    event.preventDefault()
+    if (!event.repeat && canSend) event.currentTarget.form?.requestSubmit()
+  }
 
   let placeholder = t.chat.chatFormPlaceholder
   if (messages.length > 0) {
@@ -46,28 +58,38 @@ export function GenerateMessageForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <BottomBar>
-        <div className='flex w-full'>
-          <Input
-            id={CHAT_COMPOSER_INPUT_ID}
-            value={input}
-            onChange={handleInputChange}
-            placeholder={placeholder}
-            className='bg-background/75 focus:bg-background w-full'
-          />
-        </div>
-
-        <div>
-          <Button
-            type='submit'
-            disabled={input.length < 5 && !isStreaming}
-            variant={isStreaming ? 'destructive' : 'outline'}
+    <form
+      onSubmit={handleSubmit}
+      className='px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+    >
+      <InputGroup className='bg-background rounded-xl'>
+        <InputGroupTextarea
+          id={CHAT_COMPOSER_INPUT_ID}
+          aria-label={placeholder}
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          rows={1}
+          className='[field-sizing:content] max-h-32 min-h-11'
+        />
+        <InputGroupAddon
+          align='inline-end'
+          className='self-end p-1 has-[>button]:mr-0'
+        >
+          <InputGroupButton
+            type={isStreaming ? 'button' : 'submit'}
+            onClick={isStreaming ? stop : undefined}
+            aria-label={isStreaming ? t.chat.stopReply : t.chat.send}
+            disabled={!isStreaming && !canSend}
+            variant={isStreaming ? 'destructive' : 'default'}
+            size='icon-sm'
+            className='size-11 rounded-lg'
           >
             {isStreaming ? <StopCircleIcon /> : <SendIcon />}
-          </Button>
-        </div>
-      </BottomBar>
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
     </form>
   )
 }
