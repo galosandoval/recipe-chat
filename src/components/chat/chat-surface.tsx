@@ -54,21 +54,19 @@ export function ChatSurface({
 function NewChatButton() {
   const t = useTranslations()
   const { chatId, messages, reset } = useChatStore()
-  const { stop } = useChatSessionContext()
+  const { stop, focusInput } = useChatSessionContext()
 
   if (!chatId && messages.length === 0) return null
 
+  const handleNewChat = () => {
+    stop()
+    reset()
+    focusInput()
+  }
+
   return (
     <div className='ms-auto me-3 shrink-0 px-2 py-1'>
-      <Button
-        type='button'
-        variant='ghost'
-        size='sm'
-        onClick={() => {
-          stop()
-          reset()
-        }}
-      >
+      <Button type='button' variant='ghost' size='sm' onClick={handleNewChat}>
         <PlusIcon aria-hidden='true' />
         {t.chat.newChat}
       </Button>
