@@ -24,7 +24,7 @@ export function GenerateMessageForm() {
   const input = useChatStore((s) => s.input)
   const messages = useChatStore((s) => s.messages)
   const setInput = useChatStore((s) => s.setInput)
-  const { isStreaming, sendMessage, stop } = useChatSessionContext()
+  const { isStreaming, sendMessage, stop, inputRef } = useChatSessionContext()
 
   const context = useChatDrawerStore((s) => s.context)
   const canSend = Boolean(input.trim()) && !isStreaming
@@ -72,6 +72,7 @@ export function GenerateMessageForm() {
           placeholder={placeholder}
           rows={1}
           className='[field-sizing:content] max-h-32 min-h-11'
+          ref={inputRef}
         />
         <InputGroupAddon
           align='inline-end'

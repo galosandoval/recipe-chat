@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  RefObject,
   useContext,
   useEffect,
   useRef,
@@ -52,12 +53,14 @@ import type { StreamRole } from '~/schemas/messages-schema'
 export type ChatSession = {
   messages: MessageWithRecipes[]
   isStreaming: boolean
+  inputRef: RefObject<HTMLTextAreaElement | null>
   /** Send a user Message and stream the assistant's reply. */
   sendMessage: (content: string) => void
   /** Expand a Recipe Option card into a full Recipe, keeping the card's id. */
   generateRecipe: (recipeId: string, name: string, description: string) => void
   /** Stop the in-flight stream. */
   stop: () => void
+  focusInput: () => void
 }
 
 /**
@@ -78,6 +81,7 @@ export function useChatSession(options?: {
   const userId = useUserId()
   const utils = api.useUtils()
   useFiltersByUserId()
+  const inputRef = useRef<HTMLTextAreaElement>(null)
 
   const messages = useChatStore((s) => s.messages)
   const isStreaming = useChatStore((s) => s.isStreaming)
@@ -450,6 +454,8 @@ export function useChatSession(options?: {
   return {
     messages,
     isStreaming,
+    inputRef,
+    focusInput: () => inputRef.current?.focus(),
     sendMessage,
     generateRecipe,
     stop: transportStop
