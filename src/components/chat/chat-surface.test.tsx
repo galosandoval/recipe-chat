@@ -8,8 +8,24 @@ import translations from '../../../public/translations/en.json'
 import { buildGenerateRecipeContent } from '~/lib/build-generate-recipe-content'
 import { userMessageDTO } from '~/lib/user-message-dto'
 import { ChatSurface } from './chat-surface'
+import { Chat } from '~/app/chat'
+import { RECIPES_CONTEXT } from '~/schemas/chats-schema'
 import { useChatStore } from './chat-store'
 import { reconcileAssistantMessage } from './chat-turn'
+
+jest.mock('next-auth/react', () => ({
+  useSession: () => ({ status: 'authenticated' })
+}))
+jest.mock('~/trpc/react', () => ({
+  api: {
+    useUtils: () => ({}),
+    chats: {
+      getResumableChat: {
+        useQuery: () => ({ isSuccess: true, data: null })
+      }
+    }
+  }
+}))
 
 jest.mock('./use-chat-session', () => ({
   ChatSessionProvider: ({ children }: { children: React.ReactNode }) =>
@@ -43,14 +59,17 @@ jest.mock('~/components/loaders/assistant-message', () => ({
   AssistantMessageLoader: () => <p>Generic assistant loader</p>
 }))
 
-afterEach(() => useChatStore.getState().reset())
+afterEach(() => {
+  useChatStore.getState().reset()
+  useChatStore.getState().setPendingChat(null)
+})
 
-function renderChat() {
+function renderChat(surface = <ChatSurface />) {
   return render(
     <TranslationsContext.Provider
       value={{ translations: translations as Translations, locale: 'en' }}
     >
-      <ChatSurface />
+      {surface}
     </TranslationsContext.Provider>
   )
 }
@@ -139,4 +158,18 @@ it('keeps the assistant loader and reply for ordinary chat messages', () => {
   })
 
   expect(screen.getByText('A tomatillo is a fruit.')).toBeVisible()
+})
+
+it('opens the selected history chat when there is no resumable chat', () => {
+  useChatStore.getState().setInput('draft from the previous chat')
+  useChatStore.getState().setPendingChat({
+    chatId: 'selected-chat',
+    scope: { ...RECIPES_CONTEXT, recipeId: null }
+  })
+
+  renderChat(<Chat />)
+
+  expect(useChatStore.getState().chatId).toBe('selected-chat')
+  expect(useChatStore.getState().pendingChat).toBeNull()
+  expect(useChatStore.getState().input).toBe('')
 })

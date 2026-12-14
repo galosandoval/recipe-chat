@@ -11,17 +11,10 @@ import { useRegisterFab } from '~/components/fab-stack/use-register-fab'
 
 export function ChatPanel() {
   const { isOpen, close, context } = useChatDrawerStore()
-  const messages = useChatStore((s) => s.messages)
+  const { messages, reset } = useChatStore()
 
   const headerLabel =
     context.page === 'recipe-detail' ? context.recipe.name : 'Chat'
-
-  const handleStartNewChat = () => {
-    const { setChatId, setIsStreaming, setMessages } = useChatStore.getState()
-    setChatId('')
-    setIsStreaming(false)
-    setMessages([])
-  }
 
   return (
     <DrawerPrimitive.Root
@@ -50,7 +43,7 @@ export function ChatPanel() {
                 <Button
                   variant='ghost'
                   size='icon'
-                  onClick={handleStartNewChat}
+                  onClick={reset}
                   title='New chat'
                 >
                   <PlusIcon size='1rem' />

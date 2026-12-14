@@ -34,7 +34,7 @@ export type ResumeChatSeed = {
  */
 export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
   const setChatId = useChatStore((s) => s.setChatId)
-  const clearMessages = useChatStore((s) => s.clearMessages)
+  const reset = useChatStore((s) => s.reset)
   const setContext = useChatDrawerStore((s) => s.setContext)
   const { status } = useSession()
   const isAuthenticated = status === 'authenticated'
@@ -74,9 +74,8 @@ export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
   // recipeId), not the context object or chatId, so a same-context re-render
   // (e.g. the recipe refetching after an edit) never wipes an active chat.
   useEffect(() => {
-    setChatId('')
-    clearMessages()
-  }, [context.page, recipeId, setChatId, clearMessages])
+    reset()
+  }, [context.page, recipeId, reset])
 
   // Adopt the context's resumable chat once resolved; a blank result stays a
   // fresh chat (messages already cleared above). A chat the user opened from

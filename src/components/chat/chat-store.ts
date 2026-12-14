@@ -89,7 +89,6 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       chatId: '',
       usePantry: false,
       chatFilterIds: null,
-      pendingExpandRecipeId: null,
-      pendingChat: null
+      pendingExpandRecipeId: null
     })
 }))

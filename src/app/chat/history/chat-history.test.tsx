@@ -45,6 +45,7 @@ describe('ChatHistory', () => {
   beforeEach(() => {
     mockPush.mockClear()
     useChatStore.getState().reset()
+    useChatStore.getState().setPendingChat(null)
     useChatDrawerStore.getState().close()
   })
 

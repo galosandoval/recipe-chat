@@ -1,6 +1,5 @@
 'use client'
 
-import { useLayoutEffect } from 'react'
 import { ScreenLoader } from '~/components/loaders/screen'
 import { ChatWelcome } from './chat-welcome'
 import { AssistantMessageLoader } from '~/components/loaders/assistant-message'
@@ -76,14 +75,8 @@ function NewChatButton() {
 
 function ChatTranscript() {
   const t = useTranslations()
-  const { messages, reset, chatId } = useChatStore()
+  const { messages, chatId } = useChatStore()
   const isNewChat = !chatId && messages.length === 0
-
-  useLayoutEffect(() => {
-    if (!chatId) {
-      reset()
-    }
-  }, [chatId, reset])
 
   return (
     <MessageScrollerProvider
