@@ -35,7 +35,7 @@ jest.mock('@ai-sdk/react', () => {
     status: 'ready',
     lastOptions: null
   }
-  const append = jest.fn()
+  const append = jest.fn(async () => null)
   const stop = jest.fn()
   const setMessages = jest.fn()
   return {
@@ -67,8 +67,8 @@ type MockApiHandles = {
 }
 
 jest.mock('~/trpc/react', () => {
-  const upsertMutate = jest.fn()
-  const generatedMutate = jest.fn()
+  const upsertMutate = jest.fn(async () => ({}))
+  const generatedMutate = jest.fn(async () => ({}))
   const invalidate = jest.fn()
   const getData = jest.fn(() => [])
   // Stands in for the getMessagesById cache entry: tests set it to a resolved
@@ -88,8 +88,9 @@ jest.mock('~/trpc/react', () => {
     api: {
       useUtils: () => utils,
       chats: {
-        upsert: { useMutation: () => ({ mutate: upsertMutate }) },
-        generated: { useMutation: () => ({ mutate: generatedMutate }) },
+        editMessage: { useMutation: () => ({ mutateAsync: jest.fn() }) },
+        upsert: { useMutation: () => ({ mutateAsync: upsertMutate }) },
+        generated: { useMutation: () => ({ mutateAsync: generatedMutate }) },
         getMessagesById: {
           useQuery: () => messagesQuery
         }
@@ -270,32 +271,17 @@ describe('useChatSession', () => {
   })
 
   it('rolls back the trailing Messages when an expansion fails', () => {
-    useChatStore.setState({
-      messages: [
-        assistantWithCard('Curry', 'card-id'),
-        {
-          id: 'user-gen',
-          content: 'Generate a recipe for Curry',
-          role: 'user',
-          chatId: '',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          recipes: []
-        },
-        {
-          id: 'assistant-placeholder',
-          content: '',
-          role: 'assistant',
-          chatId: '',
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          recipes: []
-        }
-      ],
-      pendingExpandRecipeId: 'card-id'
-    })
+    useChatStore.setState({ messages: [assistantWithCard('Curry', 'card-id')] })
     const { result } = renderHook(() => useChatSession())
-    void result
+    act(() => {
+      result.current.generateRecipe('card-id', 'Curry', 'A tasty Curry')
+      useChatStore.getState().addMessage({
+        ...assistantWithCard('Curry', 'card-id'),
+        id: 'assistant-placeholder',
+        content: '',
+        recipes: []
+      })
+    })
 
     fireOnFinish({
       toolInvocations: [

@@ -16,6 +16,10 @@ import { ArrowDownIcon, PlusIcon } from 'lucide-react'
 import { useChatStore } from './chat-store'
 import type { MessageWithRecipes } from '~/schemas/chats-schema'
 import { Message } from './message'
+import {
+  generatedRecipeName,
+  isEditableMessage
+} from '~/lib/build-generate-recipe-content'
 import { ChatSessionProvider, useChatSessionContext } from './use-chat-session'
 import { Button } from '~/components/ui/button'
 import { BottomActiveFilters } from './bottom-active-filters'
@@ -53,19 +57,26 @@ export function ChatSurface({
 function NewChatButton() {
   const t = useTranslations()
   const { chatId, messages, reset } = useChatStore()
-  const { stop, focusInput } = useChatSessionContext()
+  const { stop, focusInput, cancelEdit, isSavingEdit } = useChatSessionContext()
 
   if (!chatId && messages.length === 0) return null
 
   const handleNewChat = () => {
     stop()
+    cancelEdit()
     reset()
     focusInput()
   }
 
   return (
     <div className='ms-auto me-3 shrink-0 px-2 py-1'>
-      <Button type='button' variant='ghost' size='sm' onClick={handleNewChat}>
+      <Button
+        type='button'
+        variant='ghost'
+        size='sm'
+        onClick={handleNewChat}
+        disabled={isSavingEdit}
+      >
         <PlusIcon aria-hidden='true' />
         {t.chat.newChat}
       </Button>
@@ -111,17 +122,14 @@ function ChatTranscript() {
 }
 
 function Messages({ data }: { data: MessageWithRecipes[] }) {
-  const t = useTranslations()
+  const { editingMessageId, isSavingEdit, beginEdit, cancelEdit, sendEdit } =
+    useChatSessionContext()
   const isStreaming = useChatStore((s) => s.isStreaming)
   const recipeNames = data.flatMap((message) =>
-    message.recipes.map((recipe) => recipe.name)
+    message.recipes.map(({ name }) => name)
   )
   const generationNames = data.map((message) =>
-    message.role === 'user'
-      ? recipeNames.find((name) =>
-          message.content.startsWith(`${t.chat.generateRecipe} ${name}:`)
-        )
-      : undefined
+    generatedRecipeName(message, recipeNames)
   )
   const lastUserMessageIndex = data.reduceRight(
     (found, msg, j) => (found !== -1 ? found : msg.role === 'user' ? j : -1),
@@ -165,6 +173,18 @@ function Messages({ data }: { data: MessageWithRecipes[] }) {
             >
               <Message
                 message={message}
+                edit={
+                  isEditableMessage(message)
+                    ? {
+                        isOpen: editingMessageId === id,
+                        isSaving: isSavingEdit,
+                        hasLaterMessages: index < data.length - 1,
+                        open: () => beginEdit(message),
+                        cancel: cancelEdit,
+                        send: sendEdit
+                      }
+                    : undefined
+                }
                 generationStatus={
                   showGenerationStatus
                     ? { name: generationName, isStreaming: isGenerating }

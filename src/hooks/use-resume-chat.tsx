@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { api, type RouterOutputs } from '~/trpc/react'
+import { CHAT_FRESHNESS_MS } from '~/constants/chat'
 import { useChatStore } from '~/components/chat/chat-store'
 import { useChatDrawerStore } from '~/components/chat/chat-drawer-store'
 import type { ChatContext } from '~/schemas/chats-schema'
@@ -46,12 +47,23 @@ export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
   // below are a synchronous cache hit on the very first render.
   useState(() => {
     if (!seed) return
-    utils.chats.getResumableChat.setData({ context }, seed.resumable)
+    const resumeKey = { context }
+    const cachedChat = utils.chats.getResumableChat.getData(resumeKey)
+    if (shouldSeedResumableChat(cachedChat, seed.resumable)) {
+      utils.chats.getResumableChat.setData(resumeKey, seed.resumable)
+    }
+
     if (seed.resumable && seed.messages) {
-      utils.chats.getMessagesById.setData(
-        { chatId: seed.resumable.id },
-        seed.messages
-      )
+      const messagesKey = { chatId: seed.resumable.id }
+      const cached = utils.chats.getMessagesById.getData(messagesKey)
+      if (
+        !cached ||
+        cached.revision < seed.messages.revision ||
+        (cached.revision === seed.messages.revision &&
+          cached.updatedAt <= seed.messages.updatedAt)
+      ) {
+        utils.chats.getMessagesById.setData(messagesKey, seed.messages)
+      }
     }
   })
 
@@ -110,4 +122,13 @@ export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
 
     setChatId(data?.id ?? '')
   }, [isSuccess, data, context.page, recipeId, scopeKey, setChatId])
+}
+
+function shouldSeedResumableChat(
+  cached: ResumeChatSeed['resumable'] | undefined,
+  seed: ResumeChatSeed['resumable']
+) {
+  if (!cached) return true
+  if (!seed) return Date.now() - cached.updatedAt.getTime() > CHAT_FRESHNESS_MS
+  return cached.updatedAt <= seed.updatedAt
 }

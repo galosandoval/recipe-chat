@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import {
+  editChatMessage,
   generated,
   getChats,
   getMessagesById,
@@ -419,5 +420,133 @@ describe('generated()', () => {
       mainIngredients: ['chicken'],
       techniques: ['stir-fry']
     })
+  })
+})
+
+describe('editChatMessage()', () => {
+  it('replaces a typed Message and removes its suffix, preserving a saved Recipe', async () => {
+    const user = await createTestUser()
+    const recipe = await createTestRecipe(user.id)
+    const earlier = makeMessages()
+    const later = makeMessages()
+    const chat = await upsertChat(undefined, [...earlier, ...later], user.id)
+    if (!('chatId' in chat) || !chat.chatId) throw new Error('Chat not created')
+    const chatId = chat.chatId
+    await testPrisma.recipesOnMessages.create({
+      data: { recipeId: recipe.id, messageId: later[1].id }
+    })
+
+    await editChatMessage(
+      {
+        chatId,
+        messageId: later[0].id,
+        content: '  corrected question  ',
+        revision: 0
+      },
+      user.id
+    )
+
+    const updated = await getMessagesById(chatId)
+    expect(
+      updated?.messages.map(({ id, content }) => ({ id, content }))
+    ).toEqual([
+      ...earlier.map(({ id, content }) => ({ id, content })),
+      { id: later[0].id, content: 'corrected question' }
+    ])
+    expect(
+      await testPrisma.recipe.findUnique({ where: { id: recipe.id } })
+    ).toMatchObject({ saved: true })
+  })
+  it('rejects another owner, generated prompts, blank edits, and stale writes', async () => {
+    const user = await createTestUser()
+    const other = await createTestUser()
+    const [typed, reply] = makeMessages()
+    const chat = await upsertChat(undefined, [typed, reply], user.id)
+    if (!('chatId' in chat) || !chat.chatId) throw new Error('Chat not created')
+    const chatId = chat.chatId
+    const legacyPrompt = await testPrisma.message.create({
+      data: {
+        chatId,
+        role: 'user',
+        content: 'Generar una receta para  Tacos: Frijoles'
+      }
+    })
+    const request = {
+      chatId,
+      messageId: typed.id,
+      revision: 0,
+      content: 'Changed'
+    }
+    const original = await getMessagesById(chatId)
+
+    await expect(editChatMessage(request, other.id)).rejects.toMatchObject({
+      code: 'CONFLICT'
+    })
+    await expect(
+      editChatMessage({ ...request, messageId: legacyPrompt.id }, user.id)
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    await expect(
+      editChatMessage({ ...request, content: '   ' }, user.id)
+    ).rejects.toThrow()
+    await expect(getMessagesById(chatId)).resolves.toEqual(original)
+
+    await editChatMessage(request, user.id)
+    await expect(
+      upsertChat(chatId, makeMessages(), user.id, undefined, undefined, 0)
+    ).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(getMessagesById(chatId)).resolves.toMatchObject({
+      revision: 1,
+      messages: [{ id: typed.id, content: 'Changed' }]
+    })
+  })
+
+  it('keeps an earlier stopped reply when editing a later persisted Message', async () => {
+    const user = await createTestUser()
+    const earlier = makeMessages()
+    const latest = makeMessages()
+    const chat = await upsertChat(undefined, latest, user.id)
+    if (!('chatId' in chat) || !chat.chatId) throw new Error('Chat not created')
+    const chatId = chat.chatId
+
+    await editChatMessage(
+      {
+        chatId,
+        messageId: latest[0].id,
+        content: 'replacement',
+        revision: 0,
+        transcript: [...earlier, latest[0]]
+      },
+      user.id
+    )
+
+    const reopened = await getMessagesById(chatId)
+    expect(reopened?.messages.map(({ id }) => id)).toEqual([
+      earlier[0].id,
+      earlier[1].id,
+      latest[0].id
+    ])
+  })
+
+  it('rolls back the revision and pending messages when a transcript write fails', async () => {
+    const user = await createTestUser()
+    const typed = makeMessages()[0]
+    const chat = await upsertChat(undefined, [typed], user.id)
+    if (!('chatId' in chat) || !chat.chatId) throw new Error('Chat not created')
+    const chatId = chat.chatId
+    const pending = makeMessages()[0]
+    const original = await getMessagesById(chatId)
+    await expect(
+      editChatMessage(
+        {
+          chatId,
+          messageId: pending.id,
+          content: 'replacement',
+          revision: 0,
+          transcript: [typed, pending, pending]
+        },
+        user.id
+      )
+    ).rejects.toThrow()
+    await expect(getMessagesById(chatId)).resolves.toEqual(original)
   })
 })

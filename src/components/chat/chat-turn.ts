@@ -29,11 +29,12 @@ export function reconcileAssistantMessage(
     recipes: AnyRecipe[]
     toolInvocations?: MessageWithRecipes['toolInvocations']
     chatId: string
+    reuseRecipeIds?: boolean
   }
 ): MessageWithRecipes[] {
   const recipes = toRecipeDTOs(input.recipes, {
     kind: 'preserve',
-    prior: priorRecipes(messages)
+    prior: input.reuseRecipeIds === false ? [] : priorRecipes(messages)
   })
   const last = messages.at(-1)
 

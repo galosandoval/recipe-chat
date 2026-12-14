@@ -24,10 +24,11 @@ export function GenerateMessageForm() {
   const input = useChatStore((s) => s.input)
   const messages = useChatStore((s) => s.messages)
   const setInput = useChatStore((s) => s.setInput)
-  const { isStreaming, sendMessage, stop, inputRef } = useChatSessionContext()
+  const { isStreaming, sendMessage, stop, inputRef, editingMessageId } =
+    useChatSessionContext()
 
   const context = useChatDrawerStore((s) => s.context)
-  const canSend = Boolean(input.trim()) && !isStreaming
+  const canSend = Boolean(input.trim()) && !isStreaming && !editingMessageId
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()

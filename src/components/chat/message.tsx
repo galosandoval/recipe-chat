@@ -1,3 +1,7 @@
+import { useId, useRef, useState } from 'react'
+import { PencilIcon } from 'lucide-react'
+import { Button } from '~/components/ui/button'
+import { useTranslations } from '~/hooks/use-translations'
 import { BotMessageSquareIcon, UserCircleIcon } from 'lucide-react'
 import { cn } from '~/lib/utils'
 import type { MessageWithRecipes } from '~/schemas/chats-schema'
@@ -15,14 +19,25 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkBreaks from 'remark-breaks'
 
+type MessageEdit = {
+  isOpen: boolean
+  isSaving: boolean
+  hasLaterMessages: boolean
+  open: () => void
+  cancel: () => void
+  send: (content: string) => Promise<void>
+}
+
 export function Message({
   message,
   generationStatus,
-  hideAssistantContent
+  hideAssistantContent,
+  edit
 }: {
   message: MessageWithRecipes
   generationStatus?: { name: string; isStreaming: boolean }
   hideAssistantContent: boolean
+  edit?: MessageEdit
 }) {
   if (message.role === 'assistant') {
     return (
@@ -46,6 +61,7 @@ export function Message({
         content={message.content}
         icon={<UserCircleIcon />}
         isUserMessage
+        edit={edit}
       />
     </FadeIn>
   )
@@ -55,14 +71,17 @@ export function ChatMessage({
   icon,
   content,
   children,
-  isUserMessage
+  isUserMessage,
+  edit
 }: {
   content: string
   icon: React.ReactNode
   children?: React.ReactNode
   isUserMessage?: boolean
+  edit?: MessageEdit
 }) {
   const align = isUserMessage ? 'end' : 'start'
+  const editButton = useRef<HTMLButtonElement>(null)
 
   return (
     <MessageLayout align={align} className='items-start'>
@@ -82,22 +101,133 @@ export function ChatMessage({
             variant={isUserMessage ? 'default' : 'muted'}
             className={
               isUserMessage
-                ? 'max-w-[90%]'
+                ? cn('max-w-[95%]', edit?.isOpen && 'w-full')
                 : '*:data-[slot=bubble-content]:bg-bubble *:data-[slot=bubble-content]:text-bubble-foreground max-w-full'
             }
           >
-            <BubbleContent>
-              {isUserMessage ? (
-                <p className='whitespace-pre-wrap'>{content}</p>
-              ) : (
-                <MarkdownMessage content={content} />
-              )}
+            <BubbleContent className={edit?.isOpen ? 'w-full' : undefined}>
+              <MessageBubbleContent
+                content={content}
+                isUserMessage={isUserMessage}
+                edit={edit}
+                restoreFocus={() =>
+                  requestAnimationFrame(() => editButton.current?.focus())
+                }
+              />
             </BubbleContent>
+            {edit && !edit.isOpen && (
+              <EditButton buttonRef={editButton} edit={edit} />
+            )}
           </Bubble>
         )}
         {children}
       </MessageContent>
     </MessageLayout>
+  )
+}
+
+function MessageBubbleContent({
+  content,
+  isUserMessage,
+  edit,
+  restoreFocus
+}: {
+  content: string
+  isUserMessage?: boolean
+  edit?: MessageEdit
+  restoreFocus: () => void
+}) {
+  if (edit?.isOpen) {
+    return (
+      <MessageEditor
+        content={content}
+        edit={edit}
+        onCancel={() => {
+          edit.cancel()
+          restoreFocus()
+        }}
+      />
+    )
+  }
+  if (isUserMessage) return <p className='whitespace-pre-wrap'>{content}</p>
+  return <MarkdownMessage content={content} />
+}
+
+function EditButton({
+  buttonRef,
+  edit
+}: {
+  buttonRef: React.Ref<HTMLButtonElement>
+  edit: MessageEdit
+}) {
+  const t = useTranslations()
+  return (
+    <Button
+      ref={buttonRef}
+      type='button'
+      variant='ghost'
+      size='sm'
+      disabled={edit.isSaving}
+      onClick={edit.open}
+      className='min-h-11 self-end group-hover/bubble:opacity-100 focus-visible:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0'
+    >
+      <PencilIcon aria-hidden='true' />
+      {t.chat.editMessage}
+    </Button>
+  )
+}
+
+function MessageEditor({
+  content,
+  edit,
+  onCancel
+}: {
+  content: string
+  edit: MessageEdit
+  onCancel: () => void
+}) {
+  const t = useTranslations()
+  const [draft, setDraft] = useState(content)
+  const cutoffNote = useId()
+  return (
+    <form
+      className='flex min-w-0 flex-col gap-2'
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (draft.trim() && !edit.isSaving) void edit.send(draft)
+      }}
+    >
+      <textarea
+        aria-label={t.chat.editMessageLabel}
+        aria-describedby={edit.hasLaterMessages ? cutoffNote : undefined}
+        autoFocus
+        rows={3}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        readOnly={edit.isSaving}
+        className='bg-background text-foreground w-full rounded-md p-2 text-base'
+      />
+      {edit.hasLaterMessages && <p id={cutoffNote}>{t.chat.editCutoffNote}</p>}
+      <div className='flex flex-wrap justify-end gap-2'>
+        <Button
+          type='button'
+          variant='secondary'
+          className='min-h-11'
+          disabled={edit.isSaving}
+          onClick={onCancel}
+        >
+          {t.chat.cancelEdit}
+        </Button>
+        <Button
+          type='submit'
+          variant='secondary'
+          className='min-h-11'
+          disabled={edit.isSaving || !draft.trim()}
+        >
+          {t.chat.sendEdit}
+        </Button>
+      </div>
+    </form>
   )
 }
 

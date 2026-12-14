@@ -1,0 +1,296 @@
+import { expect, test as base } from '@playwright/test'
+import { once } from 'node:events'
+import { createServer, type ServerResponse } from 'node:http'
+import { chatParams } from '../src/schemas/chats-schema'
+import { createPrismaClient } from '../src/server/prisma-client'
+
+type ControlledReply = {
+  request: ReturnType<typeof chatParams.parse>
+  response: ServerResponse
+}
+
+const test = base.extend<{ replies: ControlledReply[] }>({
+  async replies({ page }, use) {
+    const replies: ControlledReply[] = []
+    const server = createServer(async (request, response) => {
+      request.setEncoding('utf8')
+      let body = ''
+      for await (const chunk of request) body += chunk
+
+      const parsed = chatParams.safeParse(JSON.parse(body))
+      if (!parsed.success) {
+        response.writeHead(400).end()
+        return
+      }
+      response.writeHead(200, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'X-Vercel-AI-Data-Stream': 'v1'
+      })
+      response.flushHeaders()
+      replies.push({ request: parsed.data, response })
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string')
+      throw new Error('Reply server failed to bind')
+
+    try {
+      await page.route('**/api/chat', (route) =>
+        route.continue({ url: `http://127.0.0.1:${address.port}/api/chat` })
+      )
+      await use(replies)
+    } finally {
+      server.closeAllConnections()
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()))
+      })
+    }
+  }
+})
+
+function sendText({ response }: ControlledReply, text: string, finish = false) {
+  const chunk = '0:' + JSON.stringify(text) + '\n'
+  if (finish) response.end(chunk)
+  else response.write(chunk)
+}
+
+async function seedChat() {
+  const db = createPrismaClient()
+  try {
+    const user = await db.user.findUniqueOrThrow({
+      where: { username: 'alice@prisma.io' }
+    })
+    const recipe = await db.recipe.upsert({
+      where: { slug: 'saved-skillet-beans' },
+      update: {},
+      create: {
+        name: 'Saved skillet beans',
+        slug: 'saved-skillet-beans',
+        description: 'Finish with lime and cilantro.',
+        saved: true,
+        userId: user.id
+      }
+    })
+    const chat = await db.chat.create({ data: { userId: user.id } })
+    const transcript = [
+      {
+        role: 'user',
+        content: 'Earlier dinner request',
+        generatedPrompt: false
+      },
+      { role: 'assistant', content: 'Earlier dinner reply' },
+      { role: 'user', content: 'Make it for four', generatedPrompt: false },
+      { role: 'assistant', content: 'Obsolete reply' },
+      {
+        role: 'user',
+        content: 'Generate a recipe for  Saved skillet beans: Quick dinner'
+      },
+      { role: 'assistant', content: 'Saved skillet bean instructions' },
+      {
+        role: 'user',
+        content: 'Another obsolete request',
+        generatedPrompt: false
+      }
+    ] as const
+    const start = Date.now()
+    for (const [index, message] of transcript.entries()) {
+      await db.message.create({
+        data: {
+          ...message,
+          chatId: chat.id,
+          createdAt: new Date(start + index),
+          recipes: index === 5 ? { create: { recipeId: recipe.id } } : undefined
+        }
+      })
+    }
+    return { recipeSlug: recipe.slug }
+  } finally {
+    await db.$disconnect()
+  }
+}
+
+test.describe('mobile', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true
+  })
+
+  test('edits an earlier typed message and reopens the shortened chat', async ({
+    page,
+    replies
+  }) => {
+    const { recipeSlug } = await seedChat()
+    await page.goto('/chat')
+
+    const conversation = page.getByLabel('Conversation')
+    const editButtons = conversation.getByRole('button', {
+      name: 'Edit',
+      exact: true
+    })
+    await expect(editButtons).toHaveCount(3)
+    const edit = editButtons.nth(1)
+    await expect(edit).toHaveCSS('opacity', '1')
+    await edit.tap()
+
+    const editor = page.getByRole('textbox', { name: 'Edit message' })
+    await expect(editor).toHaveValue('Make it for four')
+    await expect(
+      page.getByText('Sending this edit will remove all later messages.')
+    ).toBeVisible()
+    await editor.fill('Make it for two')
+    await page.getByRole('button', { name: 'Send edit' }).tap()
+
+    await expect.poll(() => replies.length).toBe(1)
+    const { request } = replies[0]
+    expect(request.messages.map(({ content }) => content)).toEqual([
+      'Earlier dinner request',
+      'Earlier dinner reply',
+      'Make it for two'
+    ])
+    expect(request.context?.page).toBe('recipes')
+    expect(request.expand).toBe(false)
+
+    const saved = page.waitForResponse(
+      (response) => response.url().includes('chats.upsert') && response.ok()
+    )
+    sendText(replies[0], 'Fresh reply for two', true)
+    await saved
+    await expect(page.getByText('Fresh reply for two')).toBeVisible()
+    await page.reload()
+    for (const text of [
+      'Earlier dinner request',
+      'Earlier dinner reply',
+      'Make it for two',
+      'Fresh reply for two'
+    ]) {
+      await expect(page.getByText(text, { exact: true })).toBeVisible()
+    }
+    for (const text of [
+      'Make it for four',
+      'Obsolete reply',
+      'Another obsolete request',
+      'Saved skillet bean instructions'
+    ]) {
+      await expect(page.getByText(text, { exact: true })).toHaveCount(0)
+    }
+
+    await page.goto('/recipes')
+    await page.getByText('Saved skillet beans', { exact: true }).first().click()
+    await expect(page).toHaveURL(new RegExp('/recipes/' + recipeSlug))
+    await expect(page.getByText('Finish with lime and cilantro.')).toBeVisible()
+  })
+})
+
+test('stops streaming on Edit, keeps partial output on Cancel, and preserves the composer draft', async ({
+  page,
+  replies
+}) => {
+  await page.goto('/chat')
+  const newChat = page.getByRole('button', { name: 'New chat' })
+  if (await newChat.isVisible()) await newChat.click()
+  const composer = page.locator('#chat-composer-input')
+  await composer.fill('Original streaming question')
+  await composer.press('Enter')
+  await expect.poll(() => replies.length).toBe(1)
+  sendText(replies[0], 'Partial obsolete output')
+  await expect(page.getByText('Partial obsolete output')).toBeVisible()
+  await composer.fill('Unsent composer draft')
+
+  const edit = page
+    .locator('[data-slot=bubble]')
+    .filter({
+      has: page.getByText('Original streaming question', { exact: true })
+    })
+    .getByRole('button', { name: 'Edit', exact: true })
+  await page.mouse.move(0, 0)
+  await expect(edit).toHaveCSS('opacity', '0')
+  await page.getByText('Original streaming question').hover()
+  await expect(edit).toHaveCSS('opacity', '1')
+  await page.mouse.move(0, 0)
+  await edit.focus()
+  await expect(edit).toHaveCSS('opacity', '1')
+  await edit.press('Enter')
+  await expect.poll(() => replies[0].response.destroyed).toBe(true)
+
+  const editor = page.getByRole('textbox', { name: 'Edit message' })
+  await expect(editor).toBeFocused()
+  await editor.fill('Canceled draft')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByText('Original streaming question')).toBeVisible()
+  await expect(page.getByText('Partial obsolete output')).toBeVisible()
+  await expect(composer).toHaveValue('Unsent composer draft')
+
+  await composer.press('Enter')
+  await expect.poll(() => replies.length).toBe(2)
+  await composer.fill('Unsent composer draft')
+  await edit.press('Enter')
+  await editor.fill('Revised streaming question')
+  await page.getByRole('button', { name: 'Send edit' }).click()
+  await expect(page.getByText('Revised streaming question')).toBeVisible()
+  await expect.poll(() => replies[1].response.destroyed).toBe(true)
+  sendText(replies[1], 'Late obsolete output', true)
+  await expect.poll(() => replies.length).toBe(3)
+  sendText(replies[2], 'Replacement response', true)
+  await expect(page.getByText('Replacement response')).toBeVisible()
+  await expect(page.getByText(/obsolete output/i)).toHaveCount(0)
+  await expect(composer).toHaveValue('Unsent composer draft')
+})
+
+test('keeps an earlier stopped reply after editing a persisted follow-up', async ({
+  page,
+  replies
+}) => {
+  await seedChat()
+  await page.goto('/chat')
+  await expect(page.getByText('Earlier dinner request')).toBeVisible()
+  const composer = page.locator('#chat-composer-input')
+  await composer.fill('A question with a stopped reply')
+  await composer.press('Enter')
+  await expect.poll(() => replies.length).toBe(1)
+  sendText(replies[0], 'Earlier partial reply')
+  await expect(page.getByText('Earlier partial reply')).toBeVisible()
+
+  await page
+    .locator('[data-slot=bubble]')
+    .filter({
+      has: page.getByText('A question with a stopped reply', { exact: true })
+    })
+    .getByRole('button', { name: 'Edit', exact: true })
+    .press('Enter')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+  await composer.fill('A follow-up to edit')
+  await composer.press('Enter')
+  await expect.poll(() => replies.length).toBe(2)
+  const refetched = page.waitForResponse(
+    (response) =>
+      response.url().includes('chats.getMessagesById') && response.ok()
+  )
+  sendText(replies[1], 'Reply to the unedited follow-up', true)
+  await refetched
+
+  await page
+    .locator('[data-slot=bubble]')
+    .filter({ has: page.getByText('A follow-up to edit', { exact: true }) })
+    .getByRole('button', { name: 'Edit', exact: true })
+    .press('Enter')
+  await page
+    .getByRole('textbox', { name: 'Edit message' })
+    .fill('Edited follow-up')
+  await page.getByRole('button', { name: 'Send edit' }).click()
+  await expect.poll(() => replies.length).toBe(3)
+  expect(replies[2].request.messages.map(({ content }) => content)).toContain(
+    'Earlier partial reply'
+  )
+  sendText(replies[2], 'Reply to the edited follow-up', true)
+  await expect(page.getByText('Reply to the edited follow-up')).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByText('Earlier partial reply')).toBeVisible()
+  await expect(
+    page.getByText('Edited follow-up', { exact: true })
+  ).toBeVisible()
+  await expect(page.getByText('Reply to the unedited follow-up')).toHaveCount(0)
+})
