@@ -105,6 +105,7 @@ model Message {
     chatId    String
     content   String
     role      Role
+    generatedPrompt Boolean?
     recipes   RecipesOnMessages[]
     createdAt DateTime            @default(now())
     updatedAt DateTime            @updatedAt

@@ -79,10 +79,10 @@ function GenerateButton({
   recipeName: string
   recipeDescription: string
 }) {
-  const { generateRecipe } = useChatSessionContext()
+  const { generateRecipe, editingMessageId } = useChatSessionContext()
   return (
     <GenerateRecipeButton
-      disabled={disabled}
+      disabled={disabled || !!editingMessageId}
       onClick={() => generateRecipe(recipeId, recipeName, recipeDescription)}
     />
   )

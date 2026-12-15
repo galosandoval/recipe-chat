@@ -4,7 +4,7 @@ import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '~/lib/utils'
 
-import { Button } from './button'
+import { Button } from '~/components/button'
 import { Textarea } from './textarea'
 
 function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
@@ -103,16 +103,22 @@ function InputGroupButton({
   type = 'button',
   variant = 'ghost',
   size = 'xs',
+  'aria-label': label,
   ...props
 }: Omit<React.ComponentProps<typeof Button>, 'size'> &
-  VariantProps<typeof inputGroupButtonVariants>) {
+  VariantProps<typeof inputGroupButtonVariants> &
+  ({ size?: 'xs' | 'sm' | null } | { 'aria-label': string })) {
+  const isIcon = size === 'icon-xs' || size === 'icon-sm'
   return (
     <Button
+      {...props}
+      {...(isIcon && label
+        ? { size: 'icon', 'aria-label': label }
+        : { 'aria-label': label })}
       type={type}
       data-size={size}
       variant={variant}
       className={cn(inputGroupButtonVariants({ size }), className)}
-      {...props}
     />
   )
 }

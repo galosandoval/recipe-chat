@@ -17,7 +17,8 @@ export function useRegisterFab(registration: FabRegistration) {
   const { id, priority, ariaLabel, icon, onClick, render } = registration
 
   useEffect(() => {
-    register({ id, priority, ariaLabel, icon, onClick, render })
+    if (render) register({ id, priority, render })
+    else register({ id, priority, ariaLabel, icon, onClick })
   }, [register, id, priority, ariaLabel, icon, onClick, render])
 
   useEffect(() => {

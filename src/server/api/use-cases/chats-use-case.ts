@@ -1,12 +1,15 @@
 import { chatsAccess, ChatsAccess } from '~/server/api/data-access/chats-access'
-import { type z } from 'zod'
+import { TRPCError } from '@trpc/server'
+import { isEditableMessage } from '~/lib/build-generate-recipe-content'
 import {
   chatContextToScope,
+  editChatMessageSchema,
+  type EditChatMessage,
   type ChatContext,
   type ChatScope,
   type Generated,
   type MessagesWithRecipes,
-  type messagesWithRecipesSchema
+  type UpsertChatSchema
 } from '~/schemas/chats-schema'
 import { RecipesAccess } from '../data-access/recipes-access'
 import { RecipesOnMessagesAccess } from '../data-access/recipes-on-messages-access'
@@ -65,8 +68,8 @@ export async function getResumableChat(userId: string, context?: ChatContext) {
 /**
  * Retrieves all messages for a specific chat
  */
-export async function getMessagesById(chatId: string) {
-  return await chatsAccess.getMessagesByChatId(chatId)
+export async function getMessagesById(chatId: string, userId?: string) {
+  return await chatsAccess.getMessagesByChatId(chatId, userId)
 }
 
 /**
@@ -97,30 +100,41 @@ export async function getResumableChatWithMessages(
 /**
  * Upserts a chat by either adding messages to an existing chat or creating a new one
  */
-export async function upsertChat(
-  chatId: string | undefined,
-  messages: z.infer<typeof messagesWithRecipesSchema>,
-  userId: string,
-  context?: ChatContext,
-  filterIds?: string[]
-) {
+export async function upsertChat(input: UpsertChatSchema, userId: string) {
+  const {
+    chatId,
+    messages,
+    context,
+    filterIds,
+    expectedUpdatedAt,
+    replyToMessageId
+  } = input
   if (chatId) {
-    // Only append if the target chat still exists and is fresh. A chat that's
-    // gone stale is never appended to again — start a new one scoped to the
-    // same context instead (returning its id so the client adopts it).
-    const existing = await chatsAccess.getChatById(chatId)
-    if (existing && isFresh(existing.updatedAt)) {
-      await chatsAccess.addMessages(chatId, messages, userId)
-
+    const existing = await checkChatSnapshot(chatId, userId, expectedUpdatedAt)
+    if (existing && (replyToMessageId || isFresh(existing.updatedAt))) {
+      if (
+        replyToMessageId &&
+        (messages.length !== 1 || messages[0].role !== 'assistant')
+      )
+        throw new TRPCError({ code: 'BAD_REQUEST' })
+      const updatedAt = await chatsAccess.addMessages({
+        chatId,
+        messages,
+        userId,
+        expectedUpdatedAt: existing.updatedAt.getTime(),
+        replyToMessageId
+      })
+      if (!updatedAt) throw chatChanged()
       await embedMessageRecipes(messages, userId)
-
       return {
         success: true,
-        message: 'successfully added messages'
+        message: 'successfully added messages',
+        updatedAt
       } as const
     }
   }
 
+  if (replyToMessageId) throw chatChanged()
   // Create new chat with all messages, scoped to the current context.
   const scope = chatContextToScope(context)
   const newChat = await chatsAccess.createChatWithMessages({
@@ -136,8 +150,23 @@ export async function upsertChat(
   return {
     success: true,
     message: 'successfully created a chat',
-    chatId: newChat.id
+    chatId: newChat.id,
+    updatedAt: newChat.updatedAt
   } as const
+}
+
+async function checkChatSnapshot(
+  chatId: string,
+  userId: string,
+  expectedUpdatedAt?: number
+) {
+  const existing = await chatsAccess.getChatById(chatId, userId)
+  if (existing?.updatedAt.getTime() !== expectedUpdatedAt) throw chatChanged()
+  return existing
+}
+
+function chatChanged() {
+  return new TRPCError({ code: 'CONFLICT', message: 'The chat has changed.' })
 }
 
 /**
@@ -160,21 +189,24 @@ export async function generated(data: Generated, userId: string) {
   // Re-check the requested chat's freshness. If it's gone stale, don't append —
   // start a new chat scoped to the same context. The effective id is returned so
   // the client adopts it instead of trusting its pre-minted cuid.
-  const existing = await chatsAccess.getChatById(requestedChatId)
+  const existing = await checkChatSnapshot(
+    requestedChatId,
+    userId,
+    data.expectedUpdatedAt
+  )
   const isStale = !!existing && !isFresh(existing.updatedAt)
   const chatId = isStale ? cuid() : requestedChatId
   // No row yet for this id: either the client minted it, or we just minted a
   // replacement for a stale chat.
-  const isNewChat = !existing || isStale
   const scope = chatContextToScope(data.context)
 
-  await transaction(async (tx) => {
+  const updatedAt = await transaction(async (tx) => {
     const chats = new ChatsAccess(tx)
-    if (isNewChat) {
-      await chats.createChatShell(chatId, userId, scope)
-    } else {
-      await chats.touchChat(chatId)
-    }
+    const writtenAt =
+      !existing || isStale
+        ? (await chats.createChatShell(chatId, userId, scope)).updatedAt
+        : await chats.lockForWrite(chatId, userId, existing.updatedAt.getTime())
+    if (!writtenAt) throw chatChanged()
 
     // Upsert recipe — create if it doesn't exist yet, update if it does
     await new RecipesAccess(tx).upsertRecipeWithIngredientsAndInstructions(id, {
@@ -186,18 +218,27 @@ export async function generated(data: Generated, userId: string) {
     })
 
     // Create messages
+    const start = await chats.nextMessageTime(chatId)
     await new MessagesAccess(tx).createMessages([
-      { ...prompt, role: 'user', chatId },
+      {
+        ...prompt,
+        createdAt: new Date(start),
+        role: 'user',
+        chatId,
+        generatedPrompt: true
+      },
       {
         content,
         id: messageId,
         role: 'assistant',
+        createdAt: new Date(start + 1),
         chatId
       }
     ])
 
     // Create recipe-message relationship
     await new RecipesOnMessagesAccess(tx).create(id, messageId)
+    return writtenAt
   })
 
   await embedRecipeById(id, userId)
@@ -205,6 +246,99 @@ export async function generated(data: Generated, userId: string) {
   return {
     success: true,
     message: 'successfully created a recipe',
+    updatedAt,
     chatId
   } as const
+}
+
+export async function editChatMessage(input: EditChatMessage, userId: string) {
+  const edit = editChatMessageSchema.parse(input)
+  const chatId = edit.chatId ?? cuid()
+
+  return transaction(async (tx) => {
+    const chats = new ChatsAccess(tx)
+    const messages = new MessagesAccess(tx)
+    if (!edit.chatId) {
+      await chats.createChatShell(
+        chatId,
+        userId,
+        chatContextToScope(edit.context),
+        edit.filterIds
+      )
+    } else if (
+      edit.expectedUpdatedAt === undefined ||
+      !(await chats.lockForWrite(chatId, userId, edit.expectedUpdatedAt))
+    )
+      throw chatChanged()
+    const stored = await chats.getMessageSequence(chatId)
+    const cutoff = stored.findIndex(({ id }) => id === edit.messageId)
+    const retained = cutoff === -1 ? stored : stored.slice(0, cutoff + 1)
+    const selected = stored[cutoff] ?? edit.transcript?.at(-1)
+    if (selected?.id !== edit.messageId || !isEditableMessage(selected)) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'This message cannot be edited.'
+      })
+    }
+
+    if (edit.transcript) {
+      await persistMissingMessages(messages, chatId, edit, retained)
+    }
+    if (cutoff !== -1) {
+      await messages.updateMessage(edit.messageId, {
+        content: edit.content,
+        generatedPrompt: false
+      })
+      await messages.deleteMessages(
+        stored.slice(cutoff + 1).map(({ id }) => id)
+      )
+    }
+    const chat = await chats.getMessagesByChatId(chatId, userId)
+    if (!chat) throw new TRPCError({ code: 'NOT_FOUND' })
+    return chat
+  })
+}
+
+/** Keep visible stopped replies in their place when the surrounding chat is edited. */
+async function persistMissingMessages(
+  messages: MessagesAccess,
+  chatId: string,
+  edit: EditChatMessage,
+  retained: Awaited<ReturnType<ChatsAccess['getMessageSequence']>>
+) {
+  const transcript = edit.transcript ?? []
+  const storedById = new Map(retained.map((message) => [message.id, message]))
+  const known = transcript.filter(({ id }) => storedById.has(id))
+  if (
+    transcript.at(-1)?.id !== edit.messageId ||
+    known.length !== retained.length ||
+    known.some(({ id }, index) => id !== retained[index].id)
+  )
+    throw chatChanged()
+
+  if (known.length === transcript.length) return
+
+  const pending = []
+  let previousTime =
+    (retained[0]?.createdAt.getTime() ?? Date.now()) - transcript.length
+  for (const message of transcript) {
+    const stored = storedById.get(message.id)
+    const storedTime = stored?.createdAt.getTime() ?? 0
+    const time = Math.max(storedTime, previousTime + 1)
+    const createdAt = new Date(time)
+    if (!stored) {
+      const isEdited = message.id === edit.messageId
+      pending.push({
+        ...message,
+        content: isEdited ? edit.content : message.content,
+        generatedPrompt: isEdited ? false : message.generatedPrompt,
+        createdAt,
+        chatId
+      })
+    } else if (time !== storedTime) {
+      await messages.updateMessage(stored.id, { createdAt })
+    }
+    previousTime = time
+  }
+  await messages.createMessages(pending)
 }

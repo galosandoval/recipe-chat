@@ -11,6 +11,7 @@ import {
   type Translations
 } from '~/hooks/use-translations'
 import type { Locale } from '~/i18n-config'
+import { TooltipProvider } from './ui/tooltip'
 import { ThemeProvider } from './theme-provider'
 import { Toaster } from 'sonner'
 import { NavigationHandler } from './navigation-handler'
@@ -45,7 +46,7 @@ export const Providers = ({
                 Motion animation degrades to opacity-only/instant when requested. */}
             <MotionConfig reducedMotion='user'>
               <NavigationHandler />
-              {children}
+              <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
               <Toaster
                 position='top-right'
                 offset={12}

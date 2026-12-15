@@ -118,6 +118,7 @@ export function transformStoredMessages(
     id: message.id,
     content: message.content,
     role: message.role,
+    generatedPrompt: message.generatedPrompt,
     chatId: message.chatId,
     createdAt: message.createdAt,
     updatedAt: message.updatedAt,

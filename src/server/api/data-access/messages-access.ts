@@ -14,6 +14,10 @@ export class MessagesAccess extends DataAccess {
     })
   }
 
+  async deleteMessages(ids: string[]) {
+    await this.prisma.message.deleteMany({ where: { id: { in: ids } } })
+  }
+
   /**
    * Creates multiple messages in a single operation
    * @param messages - Array of message objects to create
@@ -22,7 +26,9 @@ export class MessagesAccess extends DataAccess {
   async createMessages(
     messages: Array<{
       content: string
-      role: 'user' | 'assistant'
+      role: Message['role']
+      generatedPrompt?: boolean | null
+      createdAt?: Date
       chatId: string
       id?: string
     }>
@@ -31,6 +37,8 @@ export class MessagesAccess extends DataAccess {
       data: messages.map((msg) => ({
         content: msg.content,
         role: msg.role,
+        generatedPrompt: msg.generatedPrompt,
+        createdAt: msg.createdAt,
         chatId: msg.chatId,
         ...(msg.id && { id: msg.id })
       }))

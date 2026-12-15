@@ -54,6 +54,7 @@ describe('useResumeChat', () => {
   beforeEach(() => {
     resumable = null
     useChatStore.getState().reset()
+    useChatStore.getState().setPendingChat(null)
   })
 
   it('adopts the context auto-resume chat', () => {

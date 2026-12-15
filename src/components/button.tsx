@@ -1,11 +1,14 @@
+'use client'
+
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { Button as ButtonUI, type ButtonProps } from './ui/button'
 import { forwardRef } from 'react'
 import { cn } from '~/lib/utils'
 
-interface Props extends ButtonProps {
+type Props = ButtonProps & {
   isLoading?: boolean
   icon?: React.ReactNode
-}
+} & ({ size?: Exclude<ButtonProps['size'], 'icon'> } | { 'aria-label': string })
 
 /**
  * A track ring with one spinning arc — reads as a deliberate loader rather than
@@ -25,12 +28,13 @@ function ButtonSpinner() {
  * spinner, so the button keeps its width instead of jumping mid-click.
  */
 export const Button = forwardRef<HTMLButtonElement, Props>(
-  ({ isLoading, children, icon, className, ...props }, ref) => {
+  ({ isLoading, children, icon, className, size, ...props }, ref) => {
     const isDisabled = props.disabled || isLoading
 
-    return (
+    const button = (
       <ButtonUI
         ref={ref}
+        size={size}
         {...props}
         disabled={isDisabled}
         aria-busy={isLoading}
@@ -52,6 +56,15 @@ export const Button = forwardRef<HTMLButtonElement, Props>(
           </span>
         ) : null}
       </ButtonUI>
+    )
+
+    if (size !== 'icon') return button
+
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent>{props['aria-label']}</TooltipContent>
+      </Tooltip>
     )
   }
 )

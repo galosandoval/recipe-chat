@@ -48,6 +48,7 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: openai('gpt-4o-mini'),
+    abortSignal: req.signal,
     messages: messages
       .filter(({ role }) => role !== 'data')
       .map(({ content, role }) => ({

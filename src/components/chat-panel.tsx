@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from '~/hooks/use-translations'
 import { MessageSquareIcon, PlusIcon, XIcon } from 'lucide-react'
 import { Drawer as DrawerPrimitive } from 'vaul'
 import { useChatDrawerStore } from '~/components/chat/chat-drawer-store'
@@ -10,18 +11,12 @@ import { Button } from '~/components/button'
 import { useRegisterFab } from '~/components/fab-stack/use-register-fab'
 
 export function ChatPanel() {
+  const t = useTranslations()
   const { isOpen, close, context } = useChatDrawerStore()
-  const messages = useChatStore((s) => s.messages)
+  const { messages, reset } = useChatStore()
 
   const headerLabel =
     context.page === 'recipe-detail' ? context.recipe.name : 'Chat'
-
-  const handleStartNewChat = () => {
-    const { setChatId, setIsStreaming, setMessages } = useChatStore.getState()
-    setChatId('')
-    setIsStreaming(false)
-    setMessages([])
-  }
 
   return (
     <DrawerPrimitive.Root
@@ -50,13 +45,18 @@ export function ChatPanel() {
                 <Button
                   variant='ghost'
                   size='icon'
-                  onClick={handleStartNewChat}
-                  title='New chat'
+                  onClick={reset}
+                  aria-label={t.chat.newChat}
                 >
                   <PlusIcon size='1rem' />
                 </Button>
               )}
-              <Button variant='ghost' size='icon' onClick={close}>
+              <Button
+                variant='ghost'
+                size='icon'
+                aria-label={t.common.close}
+                onClick={close}
+              >
                 <XIcon size='1rem' />
               </Button>
             </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { api, type RouterOutputs } from '~/trpc/react'
+import { CHAT_FRESHNESS_MS } from '~/constants/chat'
 import { useChatStore } from '~/components/chat/chat-store'
 import { useChatDrawerStore } from '~/components/chat/chat-drawer-store'
 import type { ChatContext } from '~/schemas/chats-schema'
@@ -34,7 +35,7 @@ export type ResumeChatSeed = {
  */
 export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
   const setChatId = useChatStore((s) => s.setChatId)
-  const clearMessages = useChatStore((s) => s.clearMessages)
+  const reset = useChatStore((s) => s.reset)
   const setContext = useChatDrawerStore((s) => s.setContext)
   const { status } = useSession()
   const isAuthenticated = status === 'authenticated'
@@ -46,12 +47,18 @@ export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
   // below are a synchronous cache hit on the very first render.
   useState(() => {
     if (!seed) return
-    utils.chats.getResumableChat.setData({ context }, seed.resumable)
+    const resumeKey = { context }
+    const cachedChat = utils.chats.getResumableChat.getData(resumeKey)
+    if (shouldSeedResumableChat(cachedChat, seed.resumable)) {
+      utils.chats.getResumableChat.setData(resumeKey, seed.resumable)
+    }
+
     if (seed.resumable && seed.messages) {
-      utils.chats.getMessagesById.setData(
-        { chatId: seed.resumable.id },
-        seed.messages
-      )
+      const messagesKey = { chatId: seed.resumable.id }
+      const cached = utils.chats.getMessagesById.getData(messagesKey)
+      if (!cached || cached.updatedAt <= seed.messages.updatedAt) {
+        utils.chats.getMessagesById.setData(messagesKey, seed.messages)
+      }
     }
   })
 
@@ -74,9 +81,8 @@ export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
   // recipeId), not the context object or chatId, so a same-context re-render
   // (e.g. the recipe refetching after an edit) never wipes an active chat.
   useEffect(() => {
-    setChatId('')
-    clearMessages()
-  }, [context.page, recipeId, setChatId, clearMessages])
+    reset()
+  }, [context.page, recipeId, reset])
 
   // Adopt the context's resumable chat once resolved; a blank result stays a
   // fresh chat (messages already cleared above). A chat the user opened from
@@ -111,4 +117,13 @@ export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
 
     setChatId(data?.id ?? '')
   }, [isSuccess, data, context.page, recipeId, scopeKey, setChatId])
+}
+
+function shouldSeedResumableChat(
+  cached: ResumeChatSeed['resumable'] | undefined,
+  seed: ResumeChatSeed['resumable']
+) {
+  if (!cached) return true
+  if (!seed) return Date.now() - cached.updatedAt.getTime() > CHAT_FRESHNESS_MS
+  return cached.updatedAt <= seed.updatedAt
 }

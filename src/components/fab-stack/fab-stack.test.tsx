@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
+import { TooltipProvider } from '~/components/ui/tooltip'
 
 const mockUsePathname = jest.fn(() => '/recipes/pasta')
 jest.mock('next/navigation', () => ({
@@ -9,6 +10,10 @@ jest.mock('next/navigation', () => ({
 import { FabStack } from './fab-stack'
 import { useFabStackStore } from './fab-stack-store'
 
+function renderStack() {
+  return render(<FabStack />, { wrapper: TooltipProvider })
+}
+
 beforeEach(() => {
   useFabStackStore.setState({ fabs: [] })
   mockUsePathname.mockReturnValue('/recipes/pasta')
@@ -16,7 +21,7 @@ beforeEach(() => {
 
 describe('FabStack', () => {
   it('renders nothing when no FAB is registered', () => {
-    const { container } = render(<FabStack />)
+    const { container } = renderStack()
     expect(container.querySelectorAll('button')).toHaveLength(0)
   })
 
@@ -29,7 +34,7 @@ describe('FabStack', () => {
       icon: <span>icon</span>,
       onClick
     })
-    render(<FabStack />)
+    renderStack()
 
     const button = screen.getByRole('button', { name: 'Edit recipe' })
     button.click()
@@ -52,7 +57,7 @@ describe('FabStack', () => {
       icon: null,
       onClick: () => {}
     })
-    render(<FabStack />)
+    renderStack()
 
     const labels = screen
       .getAllByRole('button')
@@ -73,7 +78,7 @@ describe('FabStack', () => {
       onClick: () => {}
     })
 
-    expect(() => render(<FabStack />)).not.toThrow()
+    expect(() => renderStack()).not.toThrow()
     expect(screen.getByRole('button', { name: 'Open chat' })).toBeVisible()
   })
 
@@ -86,7 +91,7 @@ describe('FabStack', () => {
       icon: null,
       onClick: () => {}
     })
-    const { container } = render(<FabStack />)
+    const { container } = renderStack()
 
     const column = container.firstElementChild
     expect(column).toHaveClass('bottom-3')
@@ -102,7 +107,7 @@ describe('FabStack', () => {
       icon: null,
       onClick: () => {}
     })
-    const { container } = render(<FabStack />)
+    const { container } = renderStack()
 
     const column = container.firstElementChild
     expect(column).toHaveClass('bottom-28')
@@ -122,7 +127,7 @@ describe('FabStack', () => {
         </button>
       )
     })
-    render(<FabStack />)
+    renderStack()
     expect(
       screen.getByRole('button', { name: 'Add recipe' })
     ).toBeInTheDocument()

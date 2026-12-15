@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import {
+  editChatMessage,
   generated,
   getChats,
   getMessagesById,
@@ -101,10 +102,8 @@ describe('upsertChat() context scoping', () => {
     const recipe = await createTestRecipe(user.id)
 
     const res = await upsertChat(
-      undefined,
-      makeMessages(),
-      user.id,
-      recipeDetailContext(recipe)
+      { messages: makeMessages(), context: recipeDetailContext(recipe) },
+      user.id
     )
 
     expect(res.chatId).toBeDefined()
@@ -117,17 +116,20 @@ describe('upsertChat() context scoping', () => {
   it('appends in place when the target chat is fresh (returns no new chatId)', async () => {
     const user = await createTestUser()
     const created = await upsertChat(
-      undefined,
-      makeMessages(),
-      user.id,
-      listContext
+      { messages: makeMessages(), context: listContext },
+      user.id
     )
 
     const res = await upsertChat(
-      created.chatId,
-      makeMessages(),
-      user.id,
-      listContext
+      {
+        messages: makeMessages(),
+        context: listContext,
+        chatId: created.chatId,
+        expectedUpdatedAt: (await getMessagesById(
+          created.chatId!
+        ))!.updatedAt.getTime()
+      },
+      user.id
     )
 
     expect('chatId' in res).toBe(false)
@@ -140,18 +142,21 @@ describe('upsertChat() context scoping', () => {
   it('starts a new chat scoped to the same context when the target is stale', async () => {
     const user = await createTestUser()
     const created = await upsertChat(
-      undefined,
-      makeMessages(),
-      user.id,
-      listContext
+      { messages: makeMessages(), context: listContext },
+      user.id
     )
     await ageChat(created.chatId!)
 
     const res = await upsertChat(
-      created.chatId,
-      makeMessages(),
-      user.id,
-      listContext
+      {
+        messages: makeMessages(),
+        context: listContext,
+        chatId: created.chatId,
+        expectedUpdatedAt: (await getMessagesById(
+          created.chatId!
+        ))!.updatedAt.getTime()
+      },
+      user.id
     )
 
     expect(res.chatId).toBeDefined()
@@ -172,10 +177,8 @@ describe('getResumableChat()', () => {
   it('returns the most recent chat for a context within the freshness window', async () => {
     const user = await createTestUser()
     const created = await upsertChat(
-      undefined,
-      makeMessages(),
-      user.id,
-      listContext
+      { messages: makeMessages(), context: listContext },
+      user.id
     )
 
     const resumable = await getResumableChat(user.id, listContext)
@@ -185,10 +188,8 @@ describe('getResumableChat()', () => {
   it('returns null when the most recent chat is stale', async () => {
     const user = await createTestUser()
     const created = await upsertChat(
-      undefined,
-      makeMessages(),
-      user.id,
-      listContext
+      { messages: makeMessages(), context: listContext },
+      user.id
     )
     await ageChat(created.chatId!)
 
@@ -198,7 +199,10 @@ describe('getResumableChat()', () => {
 
   it('returns null when no chat exists for the context', async () => {
     const user = await createTestUser()
-    await upsertChat(undefined, makeMessages(), user.id, listContext)
+    await upsertChat(
+      { messages: makeMessages(), context: listContext },
+      user.id
+    )
 
     const resumable = await getResumableChat(user.id, pantryContext)
     expect(resumable).toBeNull()
@@ -209,10 +213,8 @@ describe('getResumableChatWithMessages()', () => {
   it('returns the resumable chat and its messages together', async () => {
     const user = await createTestUser()
     const created = await upsertChat(
-      undefined,
-      makeMessages(),
-      user.id,
-      listContext
+      { messages: makeMessages(), context: listContext },
+      user.id
     )
 
     const { resumable, messages } = await getResumableChatWithMessages(
@@ -226,7 +228,10 @@ describe('getResumableChatWithMessages()', () => {
 
   it('matches getResumableChat + getMessagesById field-for-field', async () => {
     const user = await createTestUser()
-    await upsertChat(undefined, makeMessages(), user.id, listContext)
+    await upsertChat(
+      { messages: makeMessages(), context: listContext },
+      user.id
+    )
 
     const combined = await getResumableChatWithMessages(user.id, listContext)
     const resumable = await getResumableChat(user.id, listContext)
@@ -239,10 +244,8 @@ describe('getResumableChatWithMessages()', () => {
   it('returns nulls when the most recent chat is stale', async () => {
     const user = await createTestUser()
     const created = await upsertChat(
-      undefined,
-      makeMessages(),
-      user.id,
-      listContext
+      { messages: makeMessages(), context: listContext },
+      user.id
     )
     await ageChat(created.chatId!)
 
@@ -255,12 +258,13 @@ describe('getChats() context filtering', () => {
   it('returns only the requested context and is unaffected by staleness', async () => {
     const user = await createTestUser()
     const listChat = await upsertChat(
-      undefined,
-      makeMessages(),
-      user.id,
-      listContext
+      { messages: makeMessages(), context: listContext },
+      user.id
     )
-    await upsertChat(undefined, makeMessages(), user.id, pantryContext)
+    await upsertChat(
+      { messages: makeMessages(), context: pantryContext },
+      user.id
+    )
     // Age the list chat — browse-history still shows it.
     await ageChat(listChat.chatId!)
 
@@ -327,15 +331,18 @@ describe('generated() context scoping', () => {
     const user = await createTestUser()
     // Seed a fresh chat, then age it.
     const seeded = await upsertChat(
-      undefined,
-      makeMessages(),
-      user.id,
-      listContext
+      { messages: makeMessages(), context: listContext },
+      user.id
     )
     await ageChat(seeded.chatId!)
 
     const res = await generated(
-      makeGenerated(seeded.chatId!, listContext),
+      {
+        ...makeGenerated(seeded.chatId!, listContext),
+        expectedUpdatedAt: (await getMessagesById(
+          seeded.chatId!
+        ))!.updatedAt.getTime()
+      },
       user.id
     )
 
@@ -353,10 +360,8 @@ describe('recipe deletion cascade', () => {
     const user = await createTestUser()
     const recipe = await createTestRecipe(user.id)
     const created = await upsertChat(
-      undefined,
-      makeMessages(),
-      user.id,
-      recipeDetailContext(recipe)
+      { messages: makeMessages(), context: recipeDetailContext(recipe) },
+      user.id
     )
 
     await testPrisma.recipe.delete({ where: { id: recipe.id } })
@@ -419,5 +424,200 @@ describe('generated()', () => {
       mainIngredients: ['chicken'],
       techniques: ['stir-fry']
     })
+  })
+})
+
+describe('editChatMessage()', () => {
+  it('rejects an edit when another tab appended an unseen reply', async () => {
+    const user = await createTestUser()
+    const [typed] = makeMessages()
+    const chat = await upsertChat({ messages: [typed] }, user.id)
+    const chatId = chat.chatId!
+    const before = await getMessagesById(chatId)
+    await upsertChat(
+      {
+        messages: makeMessages(),
+        chatId,
+        expectedUpdatedAt: chat.updatedAt.getTime()
+      },
+      user.id
+    )
+    const latest = await getMessagesById(chatId)
+    await expect(
+      editChatMessage(
+        {
+          chatId,
+          messageId: typed.id,
+          content: 'replacement',
+          expectedUpdatedAt: before!.updatedAt.getTime()
+        },
+        user.id
+      )
+    ).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(await getMessagesById(chatId)).toEqual(latest)
+  })
+
+  it('replaces a typed Message and removes its suffix, preserving a saved Recipe', async () => {
+    const user = await createTestUser()
+    const recipe = await createTestRecipe(user.id)
+    const earlier = makeMessages()
+    const later = makeMessages()
+    const chat = await upsertChat({ messages: [...earlier, ...later] }, user.id)
+    if (!('chatId' in chat) || !chat.chatId) throw new Error('Chat not created')
+    const chatId = chat.chatId
+    await testPrisma.recipesOnMessages.create({
+      data: { recipeId: recipe.id, messageId: later[1].id }
+    })
+
+    await editChatMessage(
+      {
+        chatId,
+        messageId: later[0].id,
+        content: '  corrected question  ',
+        expectedUpdatedAt: chat.updatedAt.getTime()
+      },
+      user.id
+    )
+
+    const updated = await getMessagesById(chatId)
+    expect(
+      updated?.messages.map(({ id, content }) => ({ id, content }))
+    ).toEqual([
+      ...earlier.map(({ id, content }) => ({ id, content })),
+      { id: later[0].id, content: 'corrected question' }
+    ])
+    expect(
+      await testPrisma.recipe.findUnique({ where: { id: recipe.id } })
+    ).toMatchObject({ saved: true })
+  })
+  it('allows a typed legacy prompt with no corresponding Recipe', async () => {
+    const user = await createTestUser()
+    const chat = await testPrisma.chat.create({ data: { userId: user.id } })
+    const typed = await testPrisma.message.create({
+      data: {
+        chatId: chat.id,
+        role: 'user',
+        content: 'Generate a recipe for Tacos: vegetarian'
+      }
+    })
+    const saved = await editChatMessage(
+      {
+        chatId: chat.id,
+        messageId: typed.id,
+        expectedUpdatedAt: chat.updatedAt.getTime(),
+        content: 'Vegetarian tacos'
+      },
+      user.id
+    )
+    expect(saved.messages[0].content).toBe('Vegetarian tacos')
+  })
+
+  it('rejects another owner, generated prompts, blank edits, and stale writes', async () => {
+    const user = await createTestUser()
+    const other = await createTestUser()
+    const [typed, reply] = makeMessages()
+    const chat = await upsertChat({ messages: [typed, reply] }, user.id)
+    if (!('chatId' in chat) || !chat.chatId) throw new Error('Chat not created')
+    const chatId = chat.chatId
+    const legacyPrompt = await testPrisma.message.create({
+      data: {
+        chatId,
+        role: 'user',
+        content: 'Generar una receta para  Tacos: Frijoles'
+      }
+    })
+    const recipe = await createTestRecipe(user.id, { name: 'Tacos' })
+    await testPrisma.message.create({
+      data: {
+        chatId,
+        role: 'assistant',
+        content: 'Tacos',
+        createdAt: new Date(legacyPrompt.createdAt.getTime() + 1),
+        recipes: { create: { recipeId: recipe.id } }
+      }
+    })
+    const request = {
+      chatId,
+      messageId: typed.id,
+      expectedUpdatedAt: chat.updatedAt.getTime(),
+      content: 'Changed'
+    }
+    const original = await getMessagesById(chatId)
+
+    await expect(editChatMessage(request, other.id)).rejects.toMatchObject({
+      code: 'CONFLICT'
+    })
+    await expect(
+      editChatMessage({ ...request, messageId: legacyPrompt.id }, user.id)
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+    await expect(
+      editChatMessage({ ...request, content: '   ' }, user.id)
+    ).rejects.toThrow()
+    await expect(getMessagesById(chatId)).resolves.toEqual(original)
+
+    await editChatMessage(request, user.id)
+    await expect(
+      upsertChat(
+        {
+          messages: makeMessages(),
+          chatId,
+          expectedUpdatedAt: chat.updatedAt.getTime()
+        },
+        user.id
+      )
+    ).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(getMessagesById(chatId)).resolves.toMatchObject({
+      messages: [{ id: typed.id, content: 'Changed' }]
+    })
+  })
+
+  it('keeps an earlier stopped reply when editing a later persisted Message', async () => {
+    const user = await createTestUser()
+    const earlier = makeMessages()
+    const latest = makeMessages()
+    const chat = await upsertChat({ messages: latest }, user.id)
+    if (!('chatId' in chat) || !chat.chatId) throw new Error('Chat not created')
+    const chatId = chat.chatId
+
+    await editChatMessage(
+      {
+        chatId,
+        messageId: latest[0].id,
+        content: 'replacement',
+        expectedUpdatedAt: chat.updatedAt.getTime(),
+        transcript: [...earlier, latest[0]]
+      },
+      user.id
+    )
+
+    const reopened = await getMessagesById(chatId)
+    expect(reopened?.messages.map(({ id }) => id)).toEqual([
+      earlier[0].id,
+      earlier[1].id,
+      latest[0].id
+    ])
+  })
+
+  it('rolls back the timestamp and pending messages when a transcript write fails', async () => {
+    const user = await createTestUser()
+    const typed = makeMessages()[0]
+    const chat = await upsertChat({ messages: [typed] }, user.id)
+    if (!('chatId' in chat) || !chat.chatId) throw new Error('Chat not created')
+    const chatId = chat.chatId
+    const pending = makeMessages()[0]
+    const original = await getMessagesById(chatId)
+    await expect(
+      editChatMessage(
+        {
+          chatId,
+          messageId: pending.id,
+          content: 'replacement',
+          expectedUpdatedAt: chat.updatedAt.getTime(),
+          transcript: [typed, pending, pending]
+        },
+        user.id
+      )
+    ).rejects.toThrow()
+    await expect(getMessagesById(chatId)).resolves.toEqual(original)
   })
 })

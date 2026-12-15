@@ -1,6 +1,7 @@
 import { createTRPCRouter, protectedProcedure } from '~/server/api/trpc'
 import { z } from 'zod'
 import {
+  editChatMessage,
   generated,
   getChatHistory,
   getChats,
@@ -12,6 +13,7 @@ import {
 import {
   chatContextSchema,
   chatScopeSchema,
+  editChatMessageSchema,
   generatedSchema,
   upsertChatSchema
 } from '~/schemas/chats-schema'
@@ -58,17 +60,17 @@ export const chatsRouter = createTRPCRouter({
         chatId: z.string()
       })
     )
-    .query(async ({ input }) => {
-      return getMessagesById(input.chatId)
+    .query(async ({ ctx, input }) => {
+      return getMessagesById(input.chatId, ctx.session.user.id)
     }),
+
+  editMessage: protectedProcedure
+    .input(editChatMessageSchema)
+    .mutation(({ ctx, input }) => editChatMessage(input, ctx.session.user.id)),
 
   upsert: protectedProcedure
     .input(upsertChatSchema)
-    .mutation(async ({ ctx, input }) => {
-      const { chatId, messages, filterIds, context } = input
-      const userId = ctx.session.user.id
-      return upsertChat(chatId, messages, userId, context, filterIds)
-    }),
+    .mutation(({ ctx, input }) => upsertChat(input, ctx.session.user.id)),
 
   /**
    * Api to generate a recipe by clicking on a recipe to generate.
