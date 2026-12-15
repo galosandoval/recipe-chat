@@ -1,6 +1,6 @@
 'use client'
 
-import * as Tooltip from '@radix-ui/react-tooltip'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { Button as ButtonUI, type ButtonProps } from './ui/button'
 import { forwardRef } from 'react'
 import { cn } from '~/lib/utils'
@@ -61,22 +61,10 @@ export const Button = forwardRef<HTMLButtonElement, Props>(
     if (size !== 'icon') return button
 
     return (
-      <Tooltip.Provider delayDuration={300}>
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>{button}</Tooltip.Trigger>
-          <Tooltip.Portal>
-            <Tooltip.Content
-              align='center'
-              side='top'
-              sideOffset={6}
-              className='bg-background z-50 max-w-xs rounded-md px-3 py-1.5 text-xs shadow-md'
-            >
-              {props['aria-label']}
-              <Tooltip.Arrow className='fill-background' />
-            </Tooltip.Content>
-          </Tooltip.Portal>
-        </Tooltip.Root>
-      </Tooltip.Provider>
+      <Tooltip>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent>{props['aria-label']}</TooltipContent>
+      </Tooltip>
     )
   }
 )

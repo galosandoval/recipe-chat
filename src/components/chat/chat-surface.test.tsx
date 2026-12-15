@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom'
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { TooltipProvider } from '~/components/ui/tooltip'
 import {
   TranslationsContext,
   type Translations
@@ -70,7 +71,8 @@ function renderChat(surface = <ChatSurface />) {
       value={{ translations: translations as Translations, locale: 'en' }}
     >
       {surface}
-    </TranslationsContext.Provider>
+    </TranslationsContext.Provider>,
+    { wrapper: TooltipProvider }
   )
 }
 
