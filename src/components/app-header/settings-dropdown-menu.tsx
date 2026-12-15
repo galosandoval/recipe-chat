@@ -140,6 +140,7 @@ export function NavDropdownMenu({
           <Button
             className={cn(showLabel && 'w-full justify-start gap-3')}
             variant='ghost'
+            aria-label={t.nav.settings}
             size={showLabel ? 'default' : 'icon'}
           >
             <SettingsIcon />

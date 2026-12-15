@@ -107,6 +107,7 @@ function Header({ hasRecipes }: { hasRecipes: boolean }) {
           type='button'
           variant='ghost'
           size='icon'
+          aria-label={t.common.close}
           onMouseDown={(e) => e.preventDefault()}
           onClick={handleClose}
         >
@@ -122,7 +123,13 @@ function Header({ hasRecipes }: { hasRecipes: boolean }) {
         <CookingPot className='size-4' />
         {t.recipes.your}
       </h2>
-      <Button type='button' variant='ghost' size='icon' onClick={handleOpen}>
+      <Button
+        type='button'
+        variant='ghost'
+        size='icon'
+        aria-label={t.recipes.search}
+        onClick={handleOpen}
+      >
         <SearchIcon className='text-muted-foreground h-4 w-4' />
       </Button>
     </div>

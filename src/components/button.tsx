@@ -1,11 +1,14 @@
+'use client'
+
+import * as Tooltip from '@radix-ui/react-tooltip'
 import { Button as ButtonUI, type ButtonProps } from './ui/button'
 import { forwardRef } from 'react'
 import { cn } from '~/lib/utils'
 
-interface Props extends ButtonProps {
+type Props = ButtonProps & {
   isLoading?: boolean
   icon?: React.ReactNode
-}
+} & ({ size?: Exclude<ButtonProps['size'], 'icon'> } | { 'aria-label': string })
 
 /**
  * A track ring with one spinning arc — reads as a deliberate loader rather than
@@ -25,12 +28,13 @@ function ButtonSpinner() {
  * spinner, so the button keeps its width instead of jumping mid-click.
  */
 export const Button = forwardRef<HTMLButtonElement, Props>(
-  ({ isLoading, children, icon, className, ...props }, ref) => {
+  ({ isLoading, children, icon, className, size, ...props }, ref) => {
     const isDisabled = props.disabled || isLoading
 
-    return (
+    const button = (
       <ButtonUI
         ref={ref}
+        size={size}
         {...props}
         disabled={isDisabled}
         aria-busy={isLoading}
@@ -52,6 +56,27 @@ export const Button = forwardRef<HTMLButtonElement, Props>(
           </span>
         ) : null}
       </ButtonUI>
+    )
+
+    if (size !== 'icon') return button
+
+    return (
+      <Tooltip.Provider delayDuration={300}>
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>{button}</Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Content
+              align='center'
+              side='top'
+              sideOffset={6}
+              className='bg-background z-50 max-w-xs rounded-md px-3 py-1.5 text-xs shadow-md'
+            >
+              {props['aria-label']}
+              <Tooltip.Arrow className='fill-background' />
+            </Tooltip.Content>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      </Tooltip.Provider>
     )
   }
 )

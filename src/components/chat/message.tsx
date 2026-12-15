@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { PencilIcon } from 'lucide-react'
-import { Button } from '~/components/ui/button'
+import { Button } from '~/components/button'
 import { useTranslations } from '~/hooks/use-translations'
 import { BotMessageSquareIcon, UserCircleIcon } from 'lucide-react'
 import { cn } from '~/lib/utils'
@@ -166,13 +166,13 @@ function EditButton({
       ref={buttonRef}
       type='button'
       variant='ghost'
-      size='sm'
+      size='icon'
       disabled={edit.isSaving}
       onClick={edit.open}
-      className='min-h-11 self-end group-hover/bubble:opacity-100 focus-visible:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0'
+      className='self-end group-hover/bubble:opacity-100 focus-visible:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0'
+      aria-label={t.chat.editMessage}
     >
       <PencilIcon aria-hidden='true' />
-      {t.chat.editMessage}
     </Button>
   )
 }

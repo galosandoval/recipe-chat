@@ -15,11 +15,12 @@ export type FabRegistration = {
   id: string
   /** Lower sorts closer to the bottom (thumb); ties break by registration order. */
   priority: number
-  ariaLabel?: string
   icon?: ReactNode
   onClick?: () => void
-  render?: () => ReactNode
-}
+} & (
+  | { ariaLabel: string; render?: undefined }
+  | { render: () => ReactNode; ariaLabel?: string }
+)
 
 type FabStackStore = {
   /** Registered FABs, sorted by priority ascending, ties by registration order. */

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import {
   TranslationsContext,
   type Translations
@@ -73,6 +73,17 @@ function renderChat(surface = <ChatSurface />) {
     </TranslationsContext.Provider>
   )
 }
+
+it('shows the edit label when hovering a typed message’s pencil', async () => {
+  useChatStore.setState({ messages: [userMessageDTO('Dinner ideas')] })
+  renderChat()
+
+  const label = translations.chat.editMessage
+  fireEvent.pointerMove(screen.getByRole('button', { name: label }), {
+    pointerType: 'mouse'
+  })
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(label)
+})
 
 it('uses only the app status while expanding a recipe and after it completes', () => {
   const chatId = 'chat-1'

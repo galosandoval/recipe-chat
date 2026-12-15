@@ -42,6 +42,7 @@ export function StepHouseholdGoals({
             type='button'
             variant='outline'
             size='icon'
+            aria-label={t.common.decrease}
             onClick={() =>
               form.setValue('householdSize', Math.max(1, householdSize - 1), {
                 shouldValidate: true
@@ -58,6 +59,7 @@ export function StepHouseholdGoals({
             type='button'
             variant='outline'
             size='icon'
+            aria-label={t.common.increase}
             onClick={() =>
               form.setValue('householdSize', Math.min(10, householdSize + 1), {
                 shouldValidate: true

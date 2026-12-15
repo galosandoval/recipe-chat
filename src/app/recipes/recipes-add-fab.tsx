@@ -1,5 +1,6 @@
 'use client'
 
+import { useTranslations } from '~/hooks/use-translations'
 import { useState } from 'react'
 import { LinkIcon, MessageSquareIcon, PlusIcon } from 'lucide-react'
 import { useChatDrawerStore } from '~/components/chat/chat-drawer-store'
@@ -14,6 +15,7 @@ import { DropdownMenu, type MenuItemProps } from '~/components/dropdown-menu'
  * Floating action button to add a recipe from a chat
  */
 export function RecipesAddFab() {
+  const t = useTranslations()
   const { open } = useChatDrawerStore()
   const [isAddFromUrlOpen, setIsAddFromUrlOpen] = useState(false)
 
@@ -40,8 +42,7 @@ export function RecipesAddFab() {
 
   // The add-recipe FAB is a dropdown trigger, not a plain icon+click button, so
   // it registers via `render` — the stack still owns its position, but the
-  // registration supplies the whole anchored trigger. No aria-label: the
-  // pre-migration FAB had none, and migration keeps the accessible name as-is.
+  // registration supplies the whole anchored trigger.
   useRegisterFab({
     id: 'recipes-add',
     priority: 0,
@@ -49,7 +50,7 @@ export function RecipesAddFab() {
       <DropdownMenu
         items={items}
         trigger={
-          <FloatingActionButton>
+          <FloatingActionButton aria-label={t.nav.menu.addRecipe}>
             <PlusIcon />
           </FloatingActionButton>
         }

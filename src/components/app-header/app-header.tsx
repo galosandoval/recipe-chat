@@ -130,6 +130,7 @@ function ChatHistoryHeader() {
  * edit controls from anything scoping to the banner.
  */
 function RecipeByIdNavbar() {
+  const t = useTranslations()
   const router = useAppRouter()
   return (
     <header>
@@ -137,6 +138,7 @@ function RecipeByIdNavbar() {
         <Button
           variant='outline'
           className='glass-background'
+          aria-label={t.common.back}
           onClick={() => router.push('/recipes')}
           size='icon'
         >

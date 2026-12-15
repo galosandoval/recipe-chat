@@ -14,7 +14,7 @@ import { Button } from '~/components/button'
  */
 export const FloatingActionButton = forwardRef<
   HTMLButtonElement,
-  ComponentProps<typeof Button>
+  ComponentProps<typeof Button> & { 'aria-label': string }
 >(({ className, size = 'icon', ...props }, ref) => (
   <Button
     ref={ref}
