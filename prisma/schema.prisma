@@ -77,7 +77,6 @@ model Chat {
     user      User      @relation(fields: [userId], references: [id])
     messages  Message[]
     filterIds String[]  @default([])
-    revision  Int       @default(0)
     // The Chat Context this chat is scoped to. `page` matches the ChatContext
     // discriminant (recipes | recipe-detail | list | pantry); `recipeId` is only
     // set for recipe-detail chats and cascades when the recipe is deleted.

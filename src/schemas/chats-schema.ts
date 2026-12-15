@@ -189,13 +189,13 @@ export const messagesWithRecipesSchema = z.array(
 )
 export type MessagesWithRecipes = z.infer<typeof messagesWithRecipesSchema>
 
-const chatRevisionSchema = z.number().int().nonnegative()
+const expectedUpdatedAtSchema = z.number().int().nonnegative()
 
 export const editChatMessageSchema = z.object({
   chatId: z.string().min(1).optional(),
   messageId: z.string().min(1),
   content: z.string().trim().min(1),
-  revision: chatRevisionSchema,
+  expectedUpdatedAt: expectedUpdatedAtSchema.optional(),
   context: chatContextSchema.optional(),
   filterIds: z.string().array().optional(),
   transcript: z
@@ -212,7 +212,7 @@ export const editChatMessageSchema = z.object({
 export type EditChatMessage = z.input<typeof editChatMessageSchema>
 
 export const upsertChatSchema = z.object({
-  revision: chatRevisionSchema.optional(),
+  expectedUpdatedAt: expectedUpdatedAtSchema.optional(),
   replyToMessageId: z.string().min(1).optional(),
   chatId: z.string().optional(),
   messages: messagesWithRecipesSchema,
@@ -223,7 +223,7 @@ export type UpsertChatSchema = z.infer<typeof upsertChatSchema>
 
 // Api to use when user clicks on a recipe to generate
 export const generatedSchema = z.object({
-  revision: chatRevisionSchema.optional(),
+  expectedUpdatedAt: expectedUpdatedAtSchema.optional(),
   prompt: messageSchema,
   generated: z
     .object({

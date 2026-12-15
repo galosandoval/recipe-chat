@@ -1,5 +1,4 @@
 import { chatsAccess, ChatsAccess } from '~/server/api/data-access/chats-access'
-import { type z } from 'zod'
 import { TRPCError } from '@trpc/server'
 import { isEditableMessage } from '~/lib/build-generate-recipe-content'
 import {
@@ -10,7 +9,7 @@ import {
   type ChatScope,
   type Generated,
   type MessagesWithRecipes,
-  type messagesWithRecipesSchema
+  type UpsertChatSchema
 } from '~/schemas/chats-schema'
 import { RecipesAccess } from '../data-access/recipes-access'
 import { RecipesOnMessagesAccess } from '../data-access/recipes-on-messages-access'
@@ -101,42 +100,36 @@ export async function getResumableChatWithMessages(
 /**
  * Upserts a chat by either adding messages to an existing chat or creating a new one
  */
-export async function upsertChat(
-  chatId: string | undefined,
-  messages: z.infer<typeof messagesWithRecipesSchema>,
-  userId: string,
-  context?: ChatContext,
-  filterIds?: string[],
-  revision?: number,
-  replyToMessageId?: string
-) {
+export async function upsertChat(input: UpsertChatSchema, userId: string) {
+  const {
+    chatId,
+    messages,
+    context,
+    filterIds,
+    expectedUpdatedAt,
+    replyToMessageId
+  } = input
   if (chatId) {
-    const existing = await chatsAccess.getChatById(chatId, userId)
-    if (
-      (!existing && revision !== undefined) ||
-      (existing && existing.revision !== (revision ?? 0))
-    )
-      throw chatChanged()
+    const existing = await checkChatSnapshot(chatId, userId, expectedUpdatedAt)
     if (existing && (replyToMessageId || isFresh(existing.updatedAt))) {
-      if (replyToMessageId) {
-        await persistEditedReply(
-          chatId,
-          replyToMessageId,
-          messages,
-          userId,
-          revision
-        )
-      } else if (
-        !(await chatsAccess.addMessages(chatId, messages, userId, revision))
-      ) {
-        throw chatChanged()
-      }
-
+      if (
+        replyToMessageId &&
+        (messages.length !== 1 || messages[0].role !== 'assistant')
+      )
+        throw new TRPCError({ code: 'BAD_REQUEST' })
+      const updatedAt = await chatsAccess.addMessages({
+        chatId,
+        messages,
+        userId,
+        expectedUpdatedAt: existing.updatedAt.getTime(),
+        replyToMessageId
+      })
+      if (!updatedAt) throw chatChanged()
       await embedMessageRecipes(messages, userId)
-
       return {
         success: true,
-        message: 'successfully added messages'
+        message: 'successfully added messages',
+        updatedAt
       } as const
     }
   }
@@ -157,36 +150,19 @@ export async function upsertChat(
   return {
     success: true,
     message: 'successfully created a chat',
-    chatId: newChat.id
+    chatId: newChat.id,
+    updatedAt: newChat.updatedAt
   } as const
 }
 
-async function persistEditedReply(
+async function checkChatSnapshot(
   chatId: string,
-  replyToMessageId: string,
-  messages: MessagesWithRecipes,
   userId: string,
-  revision?: number
+  expectedUpdatedAt?: number
 ) {
-  if (messages.length !== 1 || messages[0].role !== 'assistant') {
-    throw new TRPCError({ code: 'BAD_REQUEST' })
-  }
-
-  await transaction(async (tx) => {
-    const chats = new ChatsAccess(tx)
-    if (
-      !(await chats.lockForWrite(chatId, userId, revision ?? 0)) ||
-      !(await chats.isLastMessage(chatId, replyToMessageId))
-    )
-      throw chatChanged()
-
-    await chats.insertMessages(
-      chatId,
-      userId,
-      messages,
-      await chats.nextMessageTime(chatId)
-    )
-  })
+  const existing = await chatsAccess.getChatById(chatId, userId)
+  if (existing?.updatedAt.getTime() !== expectedUpdatedAt) throw chatChanged()
+  return existing
 }
 
 function chatChanged() {
@@ -213,28 +189,24 @@ export async function generated(data: Generated, userId: string) {
   // Re-check the requested chat's freshness. If it's gone stale, don't append —
   // start a new chat scoped to the same context. The effective id is returned so
   // the client adopts it instead of trusting its pre-minted cuid.
-  const existing = await chatsAccess.getChatById(requestedChatId, userId)
-  if (
-    (!existing && data.revision !== undefined) ||
-    (existing && existing.revision !== (data.revision ?? 0))
+  const existing = await checkChatSnapshot(
+    requestedChatId,
+    userId,
+    data.expectedUpdatedAt
   )
-    throw chatChanged()
   const isStale = !!existing && !isFresh(existing.updatedAt)
   const chatId = isStale ? cuid() : requestedChatId
   // No row yet for this id: either the client minted it, or we just minted a
   // replacement for a stale chat.
-  const isNewChat = !existing || isStale
   const scope = chatContextToScope(data.context)
 
-  await transaction(async (tx) => {
+  const updatedAt = await transaction(async (tx) => {
     const chats = new ChatsAccess(tx)
-    if (isNewChat) {
-      await chats.createChatShell(chatId, userId, scope)
-    } else if (
-      !(await chats.lockForWrite(chatId, userId, data.revision ?? 0))
-    ) {
-      throw chatChanged()
-    }
+    const writtenAt =
+      !existing || isStale
+        ? (await chats.createChatShell(chatId, userId, scope)).updatedAt
+        : await chats.lockForWrite(chatId, userId, existing.updatedAt.getTime())
+    if (!writtenAt) throw chatChanged()
 
     // Upsert recipe — create if it doesn't exist yet, update if it does
     await new RecipesAccess(tx).upsertRecipeWithIngredientsAndInstructions(id, {
@@ -266,6 +238,7 @@ export async function generated(data: Generated, userId: string) {
 
     // Create recipe-message relationship
     await new RecipesOnMessagesAccess(tx).create(id, messageId)
+    return writtenAt
   })
 
   await embedRecipeById(id, userId)
@@ -273,6 +246,7 @@ export async function generated(data: Generated, userId: string) {
   return {
     success: true,
     message: 'successfully created a recipe',
+    updatedAt,
     chatId
   } as const
 }
@@ -291,8 +265,10 @@ export async function editChatMessage(input: EditChatMessage, userId: string) {
         chatContextToScope(edit.context),
         edit.filterIds
       )
-    }
-    if (!(await chats.lockForWrite(chatId, userId, edit.revision, true)))
+    } else if (
+      edit.expectedUpdatedAt === undefined ||
+      !(await chats.lockForWrite(chatId, userId, edit.expectedUpdatedAt))
+    )
       throw chatChanged()
     const stored = await chats.getMessageSequence(chatId)
     const cutoff = stored.findIndex(({ id }) => id === edit.messageId)

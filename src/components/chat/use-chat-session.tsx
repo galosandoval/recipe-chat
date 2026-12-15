@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { useChat } from '@ai-sdk/react'
 import { useSession } from 'next-auth/react'
-import { api } from '~/trpc/react'
+import { api, type RouterOutputs } from '~/trpc/react'
 import { useChatStore } from './chat-store'
 import { useChatDrawerStore } from './chat-drawer-store'
 import { useUserId } from '~/hooks/use-user-id'
@@ -86,44 +86,106 @@ export function useChatSession(options?: {
   fetch?: typeof globalThis.fetch
 }): ChatSession {
   const t = useTranslations()
-  const { status: authStatus } = useSession()
-  const isAuthenticated = authStatus === 'authenticated'
-  const userId = useUserId()
-  const utils = api.useUtils()
   useFiltersByUserId()
   const inputRef = useRef<HTMLTextAreaElement>(null)
-
-  const messages = useChatStore((s) => s.messages)
-  const isStreaming = useChatStore((s) => s.isStreaming)
-  const chatId = useChatStore((s) => s.chatId)
   const {
+    messages,
+    isStreaming,
     setInput,
-    setMessages,
     addMessage,
-    setChatId,
-    setChatFilterIds,
-    setIsStreaming,
+    setMessages,
     setPendingExpandRecipeId
   } = useChatStore()
+  const storage = useChatPersistence()
+  const { stop, requestReply, stoppedPromptId } = useChatTransport(
+    storage,
+    options
+  )
+  const edit = useMessageEdit({
+    messages,
+    stop,
+    async commit(retained, original, edited) {
+      if (!(await storage.commitEdit(retained, original, edited))) return false
+      const turn = [...retained, edited]
+      setMessages(turn)
+      requestReply(turn, storage.isAuthenticated)
+      return true
+    }
+  })
+  useStoredChat(
+    storage,
+    stoppedPromptId,
+    !!edit.editingMessageId || edit.isSavingEdit
+  )
 
+  function submit(content: string, generatedPrompt: boolean) {
+    const state = useChatStore.getState()
+    const prompt = { ...userMessageDTO(content, state.chatId), generatedPrompt }
+    addMessage(prompt)
+    setInput('')
+    requestReply([...state.messages, prompt])
+  }
+
+  function canSubmit() {
+    return (
+      !edit.editingMessageId &&
+      !edit.isSavingEdit &&
+      !useChatStore.getState().isStreaming
+    )
+  }
+
+  function sendMessage(content: string) {
+    if (content.trim() && canSubmit()) submit(content, false)
+  }
+
+  function generateRecipe(recipeId: string, name: string, description: string) {
+    if (!canSubmit()) return
+    setPendingExpandRecipeId(recipeId)
+    submit(
+      buildGenerateRecipeContent(t.chat.generateRecipe, name, description),
+      true
+    )
+  }
+
+  return {
+    messages,
+    isStreaming,
+    inputRef,
+    focusInput: () => inputRef.current?.focus(),
+    sendMessage,
+    generateRecipe,
+    stop,
+    ...edit
+  }
+}
+
+type StoredChat = RouterOutputs['chats']['getMessagesById'] | undefined
+type ChatPersistence = ReturnType<typeof useChatPersistence>
+
+function useChatPersistence() {
   const mounted = useRef(true)
-  const activeTurn = useRef<{
-    promptId: string
-    chatId: string
-    isEditedReply: boolean
-  } | null>(null)
-  const stream = useRef<Promise<unknown> | null>(null)
-  const requestSequence = useRef(0)
-  const stoppedPromptId = useRef<string | null>(null)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  const t = useTranslations()
+  const { status } = useSession()
+  const isAuthenticated = status === 'authenticated'
+  const userId = useUserId()
+  const utils = api.useUtils()
+  const { setChatId, setChatFilterIds, setMessages } = useChatStore()
   const persistence = useRef<Promise<unknown> | null>(null)
-  const revision = useRef({ chatId: '', value: 0 })
+  const snapshot = useRef<{ chatId: string; time: number } | null>(null)
+  const syncedData = useRef<StoredChat>(undefined)
 
   const { mutateAsync: upsertChat } = api.chats.upsert.useMutation()
   const { mutateAsync: recordGenerated } = api.chats.generated.useMutation()
-  const { mutateAsync: editMessage } = api.chats.editMessage.useMutation()
 
   function persist(
-    result: Promise<{ chatId?: string }>,
+    result: Promise<{ chatId?: string; updatedAt: Date }>,
     requestedChatId: string,
     promptId: string
   ) {
@@ -135,10 +197,13 @@ export function useChatSession(options?: {
         if (
           mounted.current &&
           state.chatId === requestedChatId &&
-          savedChatId !== requestedChatId &&
           state.messages.some(({ id }) => id === promptId)
         ) {
-          setChatId(savedChatId)
+          snapshot.current = {
+            chatId: savedChatId,
+            time: data.updatedAt.getTime()
+          }
+          if (savedChatId !== requestedChatId) setChatId(savedChatId)
         }
       })
       .catch((error: Error) => toast.error(error.message))
@@ -148,21 +213,18 @@ export function useChatSession(options?: {
     })
   }
 
-  function chatRevision(chatId: string) {
-    if (chatId && revision.current.chatId === chatId)
-      return revision.current.value
-    return 0
-  }
+  const expectedUpdatedAt = useCallback((chatId: string) => {
+    if (snapshot.current?.chatId === chatId) return snapshot.current.time
+  }, [])
 
-  function currentTurn() {
-    const turn = activeTurn.current
-    if (!mounted.current || !turn) return null
-    const state = useChatStore.getState()
-    if (turn.chatId !== state.chatId) return null
-    const last = state.messages.at(-1)
-    const prompt = last?.role === 'assistant' ? state.messages.at(-2) : last
-    return prompt?.id === turn.promptId ? turn : null
-  }
+  const adopt = useCallback(
+    (chat: NonNullable<StoredChat>) => {
+      syncedData.current = chat
+      snapshot.current = { chatId: chat.id, time: chat.updatedAt.getTime() }
+      setChatFilterIds(chat.filterIds ?? [])
+    },
+    [setChatFilterIds]
+  )
 
   /** Persist a turn that proposed new Recipe Options (Chat upsert). */
   const persistUpsert = (
@@ -184,7 +246,7 @@ export function useChatSession(options?: {
     persist(
       upsertChat({
         chatId: currentChatId || undefined,
-        revision: chatRevision(currentChatId) || undefined,
+        expectedUpdatedAt: expectedUpdatedAt(currentChatId),
         replyToMessageId: isEditedReply ? prompt.id : undefined,
         messages: upsertMessages,
         filterIds,
@@ -221,7 +283,7 @@ export function useChatSession(options?: {
 
     persist(
       recordGenerated({
-        revision: chatRevision(currentChatId) || undefined,
+        expectedUpdatedAt: expectedUpdatedAt(currentChatId),
         generated: {
           id: recipeId,
           name,
@@ -254,6 +316,178 @@ export function useChatSession(options?: {
     )
   }
 
+  function activeFilterIds() {
+    return selectActiveFilters(
+      utils.filters.getByUserId.getData({ userId }) ?? []
+    ).map((filter) => filter.id)
+  }
+
+  const { mutateAsync: editMessage } = api.chats.editMessage.useMutation({
+    async onError(error, { chatId, messageId }) {
+      if (error.data?.code !== 'CONFLICT' || !chatId) return
+      const latest = await utils.chats.getMessagesById.fetch(
+        { chatId },
+        { staleTime: 0 }
+      )
+      if (
+        !latest ||
+        !mounted.current ||
+        useChatStore.getState().chatId !== chatId
+      )
+        return
+
+      // Keep the keyed editor mounted. Never reinsert a target removed in another tab.
+      const target = latest.messages.find(({ id }) => id === messageId)
+      if (!target || !isEditableMessage(target)) return
+      adopt(latest)
+      setMessages(transformStoredMessages(latest.messages))
+    }
+  })
+
+  async function commitEdit(
+    retained: MessageWithRecipes[],
+    original: MessageWithRecipes,
+    edited: MessageWithRecipes
+  ) {
+    if (isAuthenticated) {
+      await persistence.current
+      const state = useChatStore.getState()
+      if (
+        !mounted.current ||
+        !state.messages.some(({ id }) => id === edited.id)
+      )
+        return false
+
+      if (state.chatId)
+        await utils.chats.getMessagesById.cancel({ chatId: state.chatId })
+      const saved = await editMessage({
+        chatId: state.chatId || undefined,
+        messageId: edited.id,
+        content: edited.content,
+        expectedUpdatedAt: expectedUpdatedAt(state.chatId),
+        context: useChatDrawerStore.getState().context,
+        filterIds: state.chatFilterIds ?? activeFilterIds(),
+        transcript: [...retained, original].map(
+          ({ id, role, content, generatedPrompt }) => ({
+            id,
+            role,
+            content,
+            generatedPrompt
+          })
+        )
+      })
+      const savedKey = { chatId: saved.id }
+      utils.chats.getMessagesById.setData(savedKey, saved)
+      void utils.recipes.invalidate()
+      void utils.chats.getChatHistory.invalidate()
+      void utils.chats.getResumableChat.invalidate()
+      void utils.chats.getResumableChatWithMessages.invalidate()
+
+      const current = useChatStore.getState()
+      if (
+        !mounted.current ||
+        current.chatId !== state.chatId ||
+        !current.messages.some(({ id }) => id === edited.id)
+      )
+        return false
+
+      adopt(utils.chats.getMessagesById.getData(savedKey) ?? saved)
+      setChatId(saved.id)
+    }
+
+    return true
+  }
+
+  return {
+    persistence,
+    adopt,
+    snapshot,
+    syncedData,
+    expectedUpdatedAt,
+    isAuthenticated,
+    persistUpsert,
+    persistGenerated,
+    commitEdit
+  }
+}
+
+function useStoredChat(
+  {
+    snapshot,
+    syncedData,
+    expectedUpdatedAt,
+    isAuthenticated,
+    adopt
+  }: ChatPersistence,
+  stoppedPromptId: RefObject<string | null>,
+  editing: boolean
+) {
+  const { chatId, messages, setMessages, setChatFilterIds } = useChatStore()
+  // Load an existing Chat's Messages when resuming one.
+  const enabled = isAuthenticated && !!chatId
+  const {
+    status: queryStatus,
+    data,
+    error
+  } = api.chats.getMessagesById.useQuery(
+    { chatId: chatId ?? '' },
+    { enabled, staleTime: Infinity }
+  )
+
+  useEffect(() => {
+    if (snapshot.current?.chatId !== chatId) setChatFilterIds(null)
+  }, [chatId, setChatFilterIds, snapshot])
+
+  /** Whether the store holds no Messages — an empty store is a refill trigger. */
+  const isStoreEmpty = messages.length === 0
+
+  // Mirror the loaded Chat's Messages into the store. An empty store triggers
+  // this alongside `data`, because re-entering a Chat Context clears the store
+  // and re-adopts the same chat in one commit (see `useResumeChat`): with the
+  // Messages already cached the query result never changes identity, so a
+  // data-keyed sync alone would leave the screen on its loader forever. Both
+  // triggers are also guards — writing on every empty-store *change* would
+  // clobber the first Message a user sends into a Chat whose cached Messages
+  // are empty, since sending it is itself what flips the store to non-empty.
+  useEffect(() => {
+    if (queryStatus !== 'success' || !data) return
+    if (!isStoreEmpty && data === syncedData.current) return
+    if (useChatStore.getState().isStreaming || editing) return
+    const currentTime = expectedUpdatedAt(chatId) ?? 0
+    if (data.updatedAt.getTime() < currentTime) return
+
+    adopt(data)
+    const hasStoppedReply =
+      data.updatedAt.getTime() === currentTime &&
+      useChatStore
+        .getState()
+        .messages.some(({ id }) => id === stoppedPromptId.current)
+    if (!hasStoppedReply) setMessages(transformStoredMessages(data.messages))
+  }, [
+    chatId,
+    isStoreEmpty,
+    queryStatus,
+    data,
+    editing,
+    adopt,
+    expectedUpdatedAt,
+    syncedData,
+    stoppedPromptId,
+    setMessages,
+    setChatFilterIds
+  ])
+
+  useEffect(() => {
+    if (error && queryStatus === 'error') {
+      toast.error(error.data?.stack ?? error.message)
+    }
+  }, [queryStatus, error])
+}
+
+function useFinishTurn({ persistGenerated, persistUpsert }: ChatPersistence) {
+  const { setMessages, setPendingExpandRecipeId } = useChatStore()
+  const utils = api.useUtils()
+  const t = useTranslations()
   /**
    * Reconcile a finished turn into state and persist it: roll back a dead
    * expand, otherwise write the assistant reply and record it (expanded Recipe)
@@ -302,6 +536,44 @@ export function useChatSession(options?: {
       persistUpsert(reconciled, isEditedReply)
     }
   }
+
+  return finishTurn
+}
+
+function useChatTransport(
+  storage: ChatPersistence,
+  options?: { fetch?: typeof globalThis.fetch }
+) {
+  const mounted = useRef(true)
+  const stoppedPromptId = useRef<string | null>(null)
+  const { persistence } = storage
+  const finishTurn = useFinishTurn(storage)
+  const userId = useUserId()
+  const utils = api.useUtils()
+  const {
+    chatId,
+    messages,
+    isStreaming,
+    setIsStreaming,
+    setPendingExpandRecipeId,
+    setMessages
+  } = useChatStore()
+  const activeTurn = useRef<{
+    promptId: string
+    chatId: string
+    isEditedReply: boolean
+  } | null>(null)
+  const stream = useRef<Promise<unknown> | null>(null)
+  const requestSequence = useRef(0)
+  const currentTurn = useCallback(() => {
+    const turn = activeTurn.current
+    if (!mounted.current || !turn) return null
+    const state = useChatStore.getState()
+    if (turn.chatId !== state.chatId) return null
+    const last = state.messages.at(-1)
+    const prompt = last?.role === 'assistant' ? state.messages.at(-2) : last
+    return prompt?.id === turn.promptId ? turn : null
+  }, [])
 
   const {
     messages: transportMessages,
@@ -389,7 +661,7 @@ export function useChatSession(options?: {
       activeTurn.current = null
       transportStop()
     }
-  }, [transportStop, setIsStreaming, setPendingExpandRecipeId])
+  }, [transportStop, setIsStreaming, setPendingExpandRecipeId, currentTurn])
 
   // Reconcile only output belonging to the current prompt.
   useEffect(() => {
@@ -426,7 +698,7 @@ export function useChatSession(options?: {
         reuseRecipeIds: !turn.isEditedReply
       })
     )
-  }, [status, transportMessages, setMessages])
+  }, [status, transportMessages, setMessages, currentTurn])
 
   const stop = useCallback(() => {
     stoppedPromptId.current =
@@ -440,7 +712,7 @@ export function useChatSession(options?: {
 
   useEffect(() => {
     if (activeTurn.current && !currentTurn()) stop()
-  }, [chatId, messages, stop])
+  }, [chatId, messages, stop, currentTurn])
 
   useEffect(() => {
     if (!isStreaming) return
@@ -448,60 +720,10 @@ export function useChatSession(options?: {
     return () => clearTimeout(timeout)
   }, [isStreaming, stop])
 
-  // Load an existing Chat's Messages when resuming one.
-  const enabled = isAuthenticated && !!chatId
-  const {
-    status: queryStatus,
-    data,
-    error
-  } = api.chats.getMessagesById.useQuery(
-    { chatId: chatId ?? '' },
-    { enabled, staleTime: Infinity }
-  )
-
-  useEffect(() => {
-    if (revision.current.chatId !== chatId) setChatFilterIds(null)
-  }, [chatId, setChatFilterIds])
-
-  /** Whether the store holds no Messages — an empty store is a refill trigger. */
-  const isStoreEmpty = messages.length === 0
-  const syncedData = useRef<typeof data>(undefined)
-
-  // Mirror the loaded Chat's Messages into the store. An empty store triggers
-  // this alongside `data`, because re-entering a Chat Context clears the store
-  // and re-adopts the same chat in one commit (see `useResumeChat`): with the
-  // Messages already cached the query result never changes identity, so a
-  // data-keyed sync alone would leave the screen on its loader forever. Both
-  // triggers are also guards — writing on every empty-store *change* would
-  // clobber the first Message a user sends into a Chat whose cached Messages
-  // are empty, since sending it is itself what flips the store to non-empty.
-  useEffect(() => {
-    if (queryStatus !== 'success' || !data) return
-    if (!isStoreEmpty && data === syncedData.current) return
-    if (useChatStore.getState().isStreaming || edit.isSavingEdit) return
-    const currentRevision = chatRevision(chatId)
-    if (data.revision < currentRevision) return
-
-    syncedData.current = data
-    revision.current = { chatId, value: data.revision ?? 0 }
-    setChatFilterIds(data.filterIds ?? [])
-    const hasStoppedReply =
-      data.revision === currentRevision &&
-      useChatStore
-        .getState()
-        .messages.some(({ id }) => id === stoppedPromptId.current)
-    if (!hasStoppedReply) setMessages(transformStoredMessages(data.messages))
-  }, [chatId, isStoreEmpty, queryStatus, data, setMessages, setChatFilterIds])
-
-  useEffect(() => {
-    if (error && queryStatus === 'error') {
-      toast.error(error.data?.stack ?? error.message)
-    }
-  }, [queryStatus, error])
-
   function requestReply(turn: MessageWithRecipes[], isEditedReply = false) {
     const prompt = turn[turn.length - 1]
 
+    if (isEditedReply) stoppedPromptId.current = null
     const previousStream = stream.current
     const previousWrite = persistence.current
     const sequence = ++requestSequence.current
@@ -544,113 +766,7 @@ export function useChatSession(options?: {
     } else start()
   }
 
-  async function commitEdit(
-    retained: MessageWithRecipes[],
-    original: MessageWithRecipes,
-    edited: MessageWithRecipes
-  ) {
-    if (isAuthenticated) {
-      await persistence.current
-      const state = useChatStore.getState()
-      if (
-        !mounted.current ||
-        !state.messages.some(({ id }) => id === edited.id)
-      )
-        return false
-
-      if (state.chatId)
-        await utils.chats.getMessagesById.cancel({ chatId: state.chatId })
-      const saved = await editMessage({
-        chatId: state.chatId || undefined,
-        messageId: edited.id,
-        content: edited.content,
-        revision: chatRevision(state.chatId),
-        context: useChatDrawerStore.getState().context,
-        filterIds: state.chatFilterIds ?? activeFilterIds(),
-        transcript: [...retained, original].map(
-          ({ id, role, content, generatedPrompt }) => ({
-            id,
-            role,
-            content,
-            generatedPrompt
-          })
-        )
-      })
-      const savedKey = { chatId: saved.id }
-      utils.chats.getMessagesById.setData(savedKey, saved)
-      void utils.recipes.invalidate()
-      void utils.chats.getChatHistory.invalidate()
-      void utils.chats.getResumableChat.invalidate()
-      void utils.chats.getResumableChatWithMessages.invalidate()
-
-      const current = useChatStore.getState()
-      if (
-        !mounted.current ||
-        current.chatId !== state.chatId ||
-        !current.messages.some(({ id }) => id === edited.id)
-      )
-        return false
-
-      revision.current = { chatId: saved.id, value: saved.revision }
-      syncedData.current = utils.chats.getMessagesById.getData(savedKey)
-      setChatId(saved.id)
-      setChatFilterIds(saved.filterIds)
-    }
-
-    const turn = [...retained, edited]
-    stoppedPromptId.current = null
-    setMessages(turn)
-    requestReply(turn, isAuthenticated)
-    return true
-  }
-
-  const edit = useMessageEdit({ messages, stop, commit: commitEdit })
-
-  function activeFilterIds() {
-    return selectActiveFilters(
-      utils.filters.getByUserId.getData({ userId }) ?? []
-    ).map((filter) => filter.id)
-  }
-
-  function submit(content: string, generatedPrompt: boolean) {
-    const state = useChatStore.getState()
-    const prompt = { ...userMessageDTO(content, state.chatId), generatedPrompt }
-    addMessage(prompt)
-    setInput('')
-    requestReply([...state.messages, prompt])
-  }
-
-  function canSubmit() {
-    return (
-      !edit.editingMessageId &&
-      !edit.isSavingEdit &&
-      !useChatStore.getState().isStreaming
-    )
-  }
-
-  function sendMessage(content: string) {
-    if (content.trim() && canSubmit()) submit(content, false)
-  }
-
-  function generateRecipe(recipeId: string, name: string, description: string) {
-    if (!canSubmit()) return
-    setPendingExpandRecipeId(recipeId)
-    submit(
-      buildGenerateRecipeContent(t.chat.generateRecipe, name, description),
-      true
-    )
-  }
-
-  return {
-    messages,
-    isStreaming,
-    inputRef,
-    focusInput: () => inputRef.current?.focus(),
-    sendMessage,
-    generateRecipe,
-    stop,
-    ...edit
-  }
+  return { stop, requestReply, stoppedPromptId }
 }
 
 function useMessageEdit({

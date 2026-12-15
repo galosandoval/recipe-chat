@@ -67,8 +67,8 @@ type MockApiHandles = {
 }
 
 jest.mock('~/trpc/react', () => {
-  const upsertMutate = jest.fn(async () => ({}))
-  const generatedMutate = jest.fn(async () => ({}))
+  const upsertMutate = jest.fn(async () => ({ updatedAt: new Date() }))
+  const generatedMutate = jest.fn(async () => ({ updatedAt: new Date() }))
   const invalidate = jest.fn()
   const getData = jest.fn(() => [])
   // Stands in for the getMessagesById cache entry: tests set it to a resolved
@@ -308,7 +308,11 @@ describe('useChatSession', () => {
     // chat in the same commit, so the query result never changes identity. A
     // sync keyed only on that result would leave the screen on its loader.
     messagesQuery.status = 'success'
-    messagesQuery.data = { messages: [userMessage('stored-1')], filterIds: [] }
+    messagesQuery.data = {
+      updatedAt: new Date(),
+      messages: [userMessage('stored-1')],
+      filterIds: []
+    }
     useChatStore.setState({ chatId: 'chat-1' })
 
     renderHook(() => useChatSession())
@@ -326,7 +330,7 @@ describe('useChatSession', () => {
     // to non-empty. Re-syncing on that flip would write the cached empty list
     // back over the Message the user just sent.
     messagesQuery.status = 'success'
-    messagesQuery.data = { messages: [], filterIds: [] }
+    messagesQuery.data = { updatedAt: new Date(), messages: [], filterIds: [] }
     useChatStore.setState({ chatId: 'chat-1' })
 
     renderHook(() => useChatSession())

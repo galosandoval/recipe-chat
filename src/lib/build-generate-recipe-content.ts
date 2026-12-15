@@ -30,9 +30,5 @@ export function generatedRecipeName(
 }
 
 export function isEditableMessage(message: Prompt) {
-  return (
-    message.role === 'user' &&
-    message.generatedPrompt !== true &&
-    !generatedRecipeName(message)
-  )
+  return message.role === 'user' && !message.generatedPrompt
 }

@@ -70,26 +70,7 @@ export const chatsRouter = createTRPCRouter({
 
   upsert: protectedProcedure
     .input(upsertChatSchema)
-    .mutation(async ({ ctx, input }) => {
-      const {
-        chatId,
-        messages,
-        filterIds,
-        context,
-        revision,
-        replyToMessageId
-      } = input
-      const userId = ctx.session.user.id
-      return upsertChat(
-        chatId,
-        messages,
-        userId,
-        context,
-        filterIds,
-        revision,
-        replyToMessageId
-      )
-    }),
+    .mutation(({ ctx, input }) => upsertChat(input, ctx.session.user.id)),
 
   /**
    * Api to generate a recipe by clicking on a recipe to generate.

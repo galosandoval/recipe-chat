@@ -56,12 +56,7 @@ export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
     if (seed.resumable && seed.messages) {
       const messagesKey = { chatId: seed.resumable.id }
       const cached = utils.chats.getMessagesById.getData(messagesKey)
-      if (
-        !cached ||
-        cached.revision < seed.messages.revision ||
-        (cached.revision === seed.messages.revision &&
-          cached.updatedAt <= seed.messages.updatedAt)
-      ) {
+      if (!cached || cached.updatedAt <= seed.messages.updatedAt) {
         utils.chats.getMessagesById.setData(messagesKey, seed.messages)
       }
     }

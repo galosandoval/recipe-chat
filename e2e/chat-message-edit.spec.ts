@@ -1,5 +1,6 @@
-import { expect, test as base } from '@playwright/test'
+import { expect, test as base, type Page } from '@playwright/test'
 import { once } from 'node:events'
+import { json } from 'node:stream/consumers'
 import { createServer, type ServerResponse } from 'node:http'
 import { chatParams } from '../src/schemas/chats-schema'
 import { createPrismaClient } from '../src/server/prisma-client'
@@ -12,22 +13,22 @@ type ControlledReply = {
 const test = base.extend<{ replies: ControlledReply[] }>({
   async replies({ page }, use) {
     const replies: ControlledReply[] = []
-    const server = createServer(async (request, response) => {
-      request.setEncoding('utf8')
-      let body = ''
-      for await (const chunk of request) body += chunk
-
-      const parsed = chatParams.safeParse(JSON.parse(body))
-      if (!parsed.success) {
-        response.writeHead(400).end()
-        return
-      }
-      response.writeHead(200, {
-        'Content-Type': 'text/plain; charset=utf-8',
-        'X-Vercel-AI-Data-Stream': 'v1'
-      })
-      response.flushHeaders()
-      replies.push({ request: parsed.data, response })
+    const server = createServer((request, response) => {
+      void json(request)
+        .then((body) => {
+          const parsed = chatParams.safeParse(body)
+          if (!parsed.success) {
+            response.writeHead(400).end()
+            return
+          }
+          response.writeHead(200, {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'X-Vercel-AI-Data-Stream': 'v1'
+          })
+          response.flushHeaders()
+          replies.push({ request: parsed.data, response })
+        })
+        .catch(() => response.writeHead(400).end())
     })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
@@ -53,6 +54,14 @@ function sendText({ response }: ControlledReply, text: string, finish = false) {
   const chunk = '0:' + JSON.stringify(text) + '\n'
   if (finish) response.end(chunk)
   else response.write(chunk)
+}
+
+/** The client refetches after commit. Streamed upsert headers arrive earlier. */
+function waitForSavedReply(page: Page) {
+  return page.waitForResponse(
+    (response) =>
+      response.url().includes('chats.getMessagesById') && response.ok()
+  )
 }
 
 async function seedChat() {
@@ -104,7 +113,7 @@ async function seedChat() {
         }
       })
     }
-    return { recipeSlug: recipe.slug }
+    return { recipeSlug: recipe.slug, chatId: chat.id }
   } finally {
     await db.$disconnect()
   }
@@ -152,9 +161,7 @@ test.describe('mobile', () => {
     expect(request.context?.page).toBe('recipes')
     expect(request.expand).toBe(false)
 
-    const saved = page.waitForResponse(
-      (response) => response.url().includes('chats.upsert') && response.ok()
-    )
+    const saved = waitForSavedReply(page)
     sendText(replies[0], 'Fresh reply for two', true)
     await saved
     await expect(page.getByText('Fresh reply for two')).toBeVisible()
@@ -264,10 +271,7 @@ test('keeps an earlier stopped reply after editing a persisted follow-up', async
   await composer.fill('A follow-up to edit')
   await composer.press('Enter')
   await expect.poll(() => replies.length).toBe(2)
-  const refetched = page.waitForResponse(
-    (response) =>
-      response.url().includes('chats.getMessagesById') && response.ok()
-  )
+  const refetched = waitForSavedReply(page)
   sendText(replies[1], 'Reply to the unedited follow-up', true)
   await refetched
 
@@ -284,7 +288,9 @@ test('keeps an earlier stopped reply after editing a persisted follow-up', async
   expect(replies[2].request.messages.map(({ content }) => content)).toContain(
     'Earlier partial reply'
   )
+  const saved = waitForSavedReply(page)
   sendText(replies[2], 'Reply to the edited follow-up', true)
+  await saved
   await expect(page.getByText('Reply to the edited follow-up')).toBeVisible()
 
   await page.reload()
@@ -293,4 +299,53 @@ test('keeps an earlier stopped reply after editing a persisted follow-up', async
     page.getByText('Edited follow-up', { exact: true })
   ).toBeVisible()
   await expect(page.getByText('Reply to the unedited follow-up')).toHaveCount(0)
+})
+
+test('refreshes an unseen reply and keeps the edit draft for retry', async ({
+  page,
+  replies
+}) => {
+  const { chatId } = await seedChat()
+  await page.goto('/chat')
+  const bubble = page.locator('[data-slot=bubble]').filter({
+    has: page.getByText('Another obsolete request', { exact: true })
+  })
+  await bubble.hover()
+  await bubble.getByRole('button', { name: 'Edit', exact: true }).click()
+  const editor = page.getByRole('textbox', { name: 'Edit message' })
+  const send = page.getByRole('button', { name: 'Send edit' })
+  const warning = page.getByText(
+    'Sending this edit will remove all later messages.'
+  )
+  await editor.fill('Keep this correction')
+  await expect(warning).toHaveCount(0)
+
+  const db = createPrismaClient()
+  try {
+    await db.chat.update({
+      where: { id: chatId },
+      data: {
+        updatedAt: new Date(),
+        messages: {
+          create: { role: 'assistant', content: 'Reply from another tab' }
+        }
+      }
+    })
+  } finally {
+    await db.$disconnect()
+  }
+
+  await send.click()
+  await expect(page.getByText('Reply from another tab')).toBeVisible()
+  await expect(editor).toHaveValue('Keep this correction')
+  await expect(warning).toBeVisible()
+  expect(replies).toHaveLength(0)
+  await send.click()
+  await expect.poll(() => replies.length).toBe(1)
+  expect(replies[0].request.messages.at(-1)?.content).toBe(
+    'Keep this correction'
+  )
+  sendText(replies[0], 'Retry succeeded', true)
+  await expect(page.getByText('Retry succeeded')).toBeVisible()
+  await expect(page.getByText('Reply from another tab')).toHaveCount(0)
 })

@@ -1,3 +1,4 @@
+import { generatedRecipeName } from '~/lib/build-generate-recipe-content'
 import type { Prisma } from '~/generated/prisma/client'
 import type { MessagesWithRecipes } from '~/schemas/chats-schema'
 import { DataAccess } from './data-access'
@@ -33,6 +34,28 @@ const messagesInclude = {
     }
   }
 } as const
+
+type StoredMessage = {
+  role: string
+  content: string
+  generatedPrompt: boolean | null
+  recipes: { recipe: { name: string } }[]
+}
+
+/** Infer legacy Generate actions only when the next reply links the named Recipe. */
+function identifyGeneratedPrompts<T extends StoredMessage>(messages: T[]) {
+  for (const [index, message] of messages.entries()) {
+    if (message.role !== 'user' || message.generatedPrompt !== null) continue
+    const reply = messages[index + 1]
+    const name =
+      reply?.role === 'assistant' && reply.recipes.length === 1
+        ? reply.recipes[0].recipe.name
+        : undefined
+    message.generatedPrompt =
+      !!name && generatedRecipeName(message, [name]) === name
+  }
+  return messages
+}
 
 export class ChatsAccess extends DataAccess {
   /**
@@ -116,18 +139,20 @@ export class ChatsAccess extends DataAccess {
   async getChatById(chatId: string, userId?: string) {
     return this.prisma.chat.findUnique({
       where: { id: chatId, userId },
-      select: { id: true, updatedAt: true, revision: true }
+      select: { id: true, updatedAt: true }
     })
   }
 
   async getMessagesByChatId(chatId: string, userId?: string) {
-    return this.prisma.chat.findFirst({
+    const chat = await this.prisma.chat.findFirst({
       where: {
         id: chatId,
         userId
       },
       include: messagesInclude
     })
+    if (chat) identifyGeneratedPrompts(chat.messages)
+    return chat
   }
 
   /**
@@ -137,7 +162,7 @@ export class ChatsAccess extends DataAccess {
    * {@link getMessagesByChatId} so the two are interchangeable downstream.
    */
   async getMostRecentChatWithMessages(userId: string, scope: ChatScope) {
-    return this.prisma.chat.findFirst({
+    const chat = await this.prisma.chat.findFirst({
       where: {
         userId,
         page: scope.page,
@@ -148,6 +173,8 @@ export class ChatsAccess extends DataAccess {
       },
       include: messagesInclude
     })
+    if (chat) identifyGeneratedPrompts(chat.messages)
+    return chat
   }
 
   /**
@@ -181,27 +208,43 @@ export class ChatsAccess extends DataAccess {
     })
   }
 
-  async addMessages(
-    chatId: string,
-    messages: MessagesWithRecipes,
-    userId: string,
-    revision = 0
-  ) {
+  async addMessages({
+    chatId,
+    messages,
+    userId,
+    expectedUpdatedAt,
+    replyToMessageId
+  }: {
+    chatId: string
+    messages: MessagesWithRecipes
+    userId: string
+    expectedUpdatedAt: number
+    replyToMessageId?: string
+  }) {
     return this.transaction(async (tx) => {
       const chats = new ChatsAccess(tx)
-      if (!(await chats.lockForWrite(chatId, userId, revision))) return false
-
+      if (
+        replyToMessageId &&
+        !(await chats.isLastMessage(chatId, replyToMessageId))
+      )
+        return null
+      const updatedAt = await chats.lockForWrite(
+        chatId,
+        userId,
+        expectedUpdatedAt
+      )
+      if (!updatedAt) return null
       await chats.insertMessages(
         chatId,
         userId,
         messages,
         await chats.nextMessageTime(chatId)
       )
-      return true
+      return updatedAt
     })
   }
 
-  async insertMessages(
+  private async insertMessages(
     chatId: string,
     userId: string,
     messages: MessagesWithRecipes,
@@ -249,20 +292,17 @@ export class ChatsAccess extends DataAccess {
   async lockForWrite(
     chatId: string,
     userId: string,
-    revision: number,
-    edit = false
+    expectedUpdatedAt: number
   ) {
+    const updatedAt = new Date(Math.max(Date.now(), expectedUpdatedAt + 1))
     const { count } = await this.prisma.chat.updateMany({
-      where: { id: chatId, userId, revision },
-      data: {
-        updatedAt: new Date(),
-        ...(edit && { revision: { increment: 1 } })
-      }
+      where: { id: chatId, userId, updatedAt: new Date(expectedUpdatedAt) },
+      data: { updatedAt }
     })
-    return count === 1
+    return count === 1 ? updatedAt : null
   }
 
-  async isLastMessage(chatId: string, messageId: string) {
+  private async isLastMessage(chatId: string, messageId: string) {
     const last = await this.prisma.message.findFirst({
       where: { chatId },
       orderBy: [{ createdAt: 'desc' }, { role: 'desc' }, { id: 'desc' }],
@@ -280,10 +320,12 @@ export class ChatsAccess extends DataAccess {
   }
 
   async getMessageSequence(chatId: string) {
-    return this.prisma.message.findMany({
+    const messages = await this.prisma.message.findMany({
       where: { chatId },
-      orderBy: messageOrder
+      orderBy: messageOrder,
+      include: { recipes: { select: { recipe: { select: { name: true } } } } }
     })
+    return identifyGeneratedPrompts(messages)
   }
 
   /**

@@ -81,11 +81,12 @@ describe('createRecipesForMessage facet persistence', () => {
     })
 
     // Re-save the same recipe id → UPDATE branch
-    await access.addMessages(
-      chat.id,
-      [messageWith('msg-2', [recipeWithFacets()])],
-      user.id
-    )
+    await access.addMessages({
+      chatId: chat.id,
+      messages: [messageWith('msg-2', [recipeWithFacets()])],
+      userId: user.id,
+      expectedUpdatedAt: chat.updatedAt.getTime()
+    })
 
     const row = await testPrisma.recipe.findUnique({
       where: { id: 'recipe-facets-1' }
