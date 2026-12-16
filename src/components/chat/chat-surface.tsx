@@ -1,5 +1,7 @@
 'use client'
 
+import { cn } from '~/lib/utils'
+import { floatingColumn, floatingPanel } from './floating-layout'
 import { ScreenLoader } from '~/components/loaders/screen'
 import { ChatWelcome } from './chat-welcome'
 import { AssistantMessageLoader } from '~/components/loaders/assistant-message'
@@ -42,7 +44,11 @@ export function ChatSurface({
         {aboveComposer}
         <div
           data-chat-composer
-          className='bg-background z-20 mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl'
+          className={cn(
+            'bg-background floating:bottom-(--bottom-gap) floating:p-[4px] z-20 mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl',
+            floatingColumn,
+            floatingPanel
+          )}
         >
           <div className='flex items-center empty:hidden'>
             <div className='min-w-0 flex-1 empty:hidden'>
@@ -102,9 +108,14 @@ function ChatTranscript() {
       <MessageScroller>
         <MessageScrollerViewport
           aria-label={t.chat.conversation}
-          className='touch-pan-y'
+          className='floating:[scrollbar-gutter:stable_both-edges] floating:scroll-pt-(--start) floating:scroll-pb-(--end) touch-pan-y'
         >
-          <MessageScrollerContent className='mx-auto w-full max-w-2xl gap-4 px-3 py-4 md:max-w-3xl'>
+          <MessageScrollerContent
+            className={cn(
+              'floating:px-0 floating:pt-(--start) floating:pb-(--end) mx-auto w-full max-w-2xl gap-4 px-3 py-4 md:max-w-3xl',
+              floatingColumn
+            )}
+          >
             <div className='empty:hidden'>
               {isNewChat && <ChatWelcome />}
               {chatId && messages.length === 0 && <ScreenLoader />}
@@ -114,7 +125,7 @@ function ChatTranscript() {
         </MessageScrollerViewport>
         <MessageScrollerButton
           aria-label={t.chat.scrollToLatest}
-          className='z-10 size-11 rounded-full motion-reduce:transition-none'
+          className='floating:data-[direction=end]:bottom-(--end) z-10 size-11 rounded-full motion-reduce:transition-none'
           behavior='instant'
         >
           <ArrowDownIcon />

@@ -67,9 +67,11 @@ function FloatingChat({
   return (
     <div
       ref={frame}
-      className='floating-chat relative flex min-h-0 flex-1 flex-col'
+      className='floating-chat @container relative flex max-h-[var(--visible-height,100dvh)] min-h-0 flex-1 flex-col'
     >
+      <div className='from-background pointer-events-none absolute inset-x-0 top-0 z-15 h-(--start) bg-linear-to-b from-20% to-transparent' />
       {header}
+      <div className='from-background pointer-events-none absolute inset-x-0 bottom-0 z-15 h-(--end) bg-linear-to-t from-20% to-transparent' />
       <main className='flex min-h-0 flex-1 flex-col'>{children}</main>
     </div>
   )

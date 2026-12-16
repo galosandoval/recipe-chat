@@ -61,7 +61,7 @@ export function GenerateMessageForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className='px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+      className='floating:p-0 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]'
     >
       <InputGroup className='bg-background rounded-xl'>
         <InputGroupTextarea
@@ -72,7 +72,7 @@ export function GenerateMessageForm() {
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           rows={1}
-          className='[field-sizing:content] max-h-32 min-h-11'
+          className='floating:text-base floating:max-h-[min(8rem,calc(var(--visible-height,100dvh)*0.2))] [field-sizing:content] max-h-32 min-h-11'
           ref={inputRef}
         />
         <InputGroupAddon

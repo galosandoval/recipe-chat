@@ -366,11 +366,8 @@ test('floating chat keeps the first and last content clear across a send', async
   const first = viewport.getByRole('heading').first()
   await expect(first).toBeVisible()
 
-  async function checkLayout(
-    start: Locator,
-    end: Locator,
-    lowerControl: Locator
-  ) {
+  const composer = page.locator('[data-chat-composer]')
+  async function checkLayout(start: Locator, end: Locator) {
     await expect(header).toBeVisible()
     const bounds = await viewport.boundingBox()
     expect(bounds?.y).toBe(0)
@@ -389,16 +386,16 @@ test('floating chat keeps the first and last content clear across a send', async
     await expect
       .poll(async () => {
         const last = await end.boundingBox()
-        return (await lowerControl.boundingBox())!.y - last!.y - last!.height
+        return (await composer.boundingBox())!.y - last!.y - last!.height
       })
       .toBeGreaterThanOrEqual(0)
   }
 
   const last = viewport.getByRole('button').last()
   await input.fill('Pasta with vegetables '.repeat(10))
-  await checkLayout(first, last, input)
+  await checkLayout(first, last)
   await page.setViewportSize({ width: 1280, height: 720 })
-  await checkLayout(first, last, input)
+  await checkLayout(first, last)
   await expect(header).toHaveCSS('width', '640px')
   await page.setViewportSize({ width: 320, height: 540 })
   await input.press('Enter')
@@ -408,9 +405,9 @@ test('floating chat keeps the first and last content clear across a send', async
   const reply = viewport.getByText(/Enjoy dinner\.$/)
   await expect(reply).toBeVisible()
   await expect(fresh).toBeVisible()
-  await checkLayout(request, reply, fresh)
+  await checkLayout(request, reply)
   await page.setViewportSize({ width: 1280, height: 720 })
-  await checkLayout(request, reply, fresh)
+  await checkLayout(request, reply)
 })
 
 test('floating chat supports Spanish, enlarged text and keyboard focus', async ({
@@ -444,6 +441,14 @@ test('floating chat supports Spanish, enlarged text and keyboard focus', async (
     expect(rect!.width).toBeGreaterThanOrEqual(24)
     expect(rect!.height).toBeGreaterThanOrEqual(24)
     await expect(target).toBeInViewport({ ratio: 1 })
+  }
+  const tabs = page.locator('[data-chat-nav]:visible nav button')
+  await expect(tabs).toHaveCount(3)
+  for (const tab of await tabs.all()) {
+    await expect(tab).toBeInViewport({ ratio: 1 })
+    expect(await tab.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true
+    )
   }
   const conversation = page.getByLabel('Conversación', { exact: true })
   await expect(conversation).toBeVisible()

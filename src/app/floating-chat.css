@@ -21,6 +21,7 @@
   --olive: light-dark(oklch(45% 0.06 120), oklch(78% 0.068 120));
   --bubble: color-mix(in oklch, var(--olive) 14%, var(--background));
   --bubble-foreground: var(--foreground);
+  --text-xs: var(--text-sm);
   --ring: var(--primary);
   background: var(--background);
   color: var(--foreground);
@@ -37,9 +38,6 @@
     min-height: min-content;
     white-space: normal;
   }
-  & .text-xs {
-    font-size: 0.875rem;
-  }
   @media (prefers-reduced-motion: reduce) {
     & * {
       transition: none;
@@ -49,104 +47,8 @@
 }
 
 .floating-chat {
-  max-height: var(--visible-height, 100dvh);
-  container-type: inline-size;
   --top-gap: calc(10px + env(safe-area-inset-top));
   --bottom-gap: max(10px, env(safe-area-inset-bottom));
   --start: calc(var(--top-gap) + var(--header-height, 46px) + 16px);
   --end: calc(var(--bottom-gap) + var(--composer-height, 64px) + 16px);
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    z-index: 15;
-    pointer-events: none;
-    background: linear-gradient(var(--background) 20%, transparent);
-  }
-  &::before {
-    top: 0;
-    height: var(--start);
-  }
-  &::after {
-    bottom: 0;
-    height: var(--end);
-    transform: rotate(180deg);
-  }
-
-  & > header,
-  & [data-chat-composer],
-  & [data-slot='message-scroller-content'] {
-    width: calc(100% - 24px);
-    max-width: 640px;
-    margin-inline: auto;
-    @container (min-width: 360px) {
-      width: calc(100% - 40px);
-    }
-    @container (min-width: 640px) {
-      width: calc(100% - 64px);
-    }
-  }
-
-  & > header,
-  & [data-chat-composer] {
-    position: absolute;
-    inset-inline: 0;
-    z-index: 20;
-    background: var(--card);
-    border: 1px solid color-mix(in oklch, var(--foreground) 12%, transparent);
-    border-radius: 18px;
-    box-shadow: 0 3px 16px #21170812;
-  }
-  & > header {
-    top: var(--top-gap);
-  }
-  & > header h1 {
-    font:
-      600 1.25rem ChatSerif,
-      serif;
-  }
-  & [data-chat-composer] {
-    bottom: var(--bottom-gap);
-    padding: 4px;
-    & form {
-      padding: 0;
-    }
-    & textarea {
-      font-size: 1rem;
-      max-height: min(8rem, calc(var(--visible-height, 100dvh) * 0.2));
-    }
-  }
-  & [data-slot='message-scroller-viewport'] {
-    scrollbar-gutter: stable both-edges;
-    scroll-padding-block: var(--start) var(--end);
-  }
-  & [data-slot='message-scroller-content'] {
-    padding: var(--start) 0 var(--end);
-  }
-  & [data-slot='message-scroller-button'] {
-    bottom: var(--end);
-  }
-  & [data-chat-intro] h2 {
-    font:
-      600 2rem/1.1 ChatSerif,
-      serif;
-    color: var(--foreground);
-    letter-spacing: -0.035em;
-    text-transform: none;
-    @container (min-width: 640px) {
-      font-size: 2.5rem;
-    }
-  }
-  & [data-slot='bubble-content'],
-  & .prose {
-    font-size: 1rem;
-  }
-  & [data-chat-welcome] {
-    max-width: none;
-  }
-  & h2,
-  & [data-chat-intro] svg {
-    color: var(--olive);
-  }
 }
