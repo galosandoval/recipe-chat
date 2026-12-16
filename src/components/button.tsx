@@ -3,6 +3,7 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import { Button as ButtonUI, type ButtonProps } from './ui/button'
 import { forwardRef } from 'react'
+import { useMediaQuery } from '~/hooks/use-media-query'
 import { cn } from '~/lib/utils'
 
 type Props = ButtonProps & {
@@ -60,13 +61,26 @@ export const Button = forwardRef<HTMLButtonElement, Props>(
 
     if (size !== 'icon') return button
 
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>{button}</TooltipTrigger>
-        <TooltipContent>{props['aria-label']}</TooltipContent>
-      </Tooltip>
-    )
+    return <IconTooltip label={props['aria-label']}>{button}</IconTooltip>
   }
 )
 
 Button.displayName = 'Button'
+
+function IconTooltip({
+  label,
+  children
+}: {
+  label: string | undefined
+  children: React.ReactElement
+}) {
+  const canHover = useMediaQuery('(hover: hover) and (pointer: fine)')
+  if (!canHover) return children
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}

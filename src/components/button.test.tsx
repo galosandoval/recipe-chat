@@ -33,3 +33,24 @@ it('keeps labeled text buttons free of tooltips', () => {
   fireEvent.focus(screen.getByRole('button'))
   expect(screen.queryByRole('tooltip')).toBeNull()
 })
+
+it('keeps touch icon buttons labeled and clickable without a tooltip', () => {
+  const media = window.matchMedia('')
+  const matchMedia = jest.spyOn(window, 'matchMedia').mockReturnValue({
+    ...media,
+    matches: false
+  })
+  try {
+    const onClick = jest.fn()
+    render(<Button size='icon' aria-label='Edit' onClick={onClick} />, {
+      wrapper: TooltipProvider
+    })
+    const button = screen.getByRole('button', { name: 'Edit' })
+    fireEvent.focus(button)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.click(button)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  } finally {
+    matchMedia.mockRestore()
+  }
+})
