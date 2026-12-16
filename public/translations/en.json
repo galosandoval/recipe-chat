@@ -226,6 +226,27 @@
     "conversation": "Conversation",
     "scrollToLatest": "Scroll to latest message",
     "stopReply": "Stop reply",
+    "dailyPick": {
+      "morning": {
+        "greeting": "Good morning",
+        "question": "What’s for breakfast?",
+        "prompt": "Apple and cinnamon breakfast bowl"
+      },
+      "afternoon": {
+        "greeting": "Good afternoon",
+        "question": "What’s for lunch?",
+        "prompt": "Crispy rice bowl with lime dressing"
+      },
+      "evening": {
+        "greeting": "Good evening",
+        "question": "What’s for dinner?",
+        "prompt": "Smoky vegetable tacos"
+      },
+      "label": "Today’s pick",
+      "hint": "A simple place to start",
+      "quick": "Something ready in 20 minutes",
+      "discover": "Take me to the Greek islands"
+    },
     "newChat": "New chat",
     "send": "Send message",
     "editMessage": "Edit",

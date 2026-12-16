@@ -16,11 +16,18 @@ export function Chat({
 }) {
   // Resolve the general `/chat` context's resumable chat from the server and
   // keep the chats-drawer filter synced to it.
-  useResumeChat(RECIPES_CONTEXT, seed)
+  const resolved = useResumeChat(RECIPES_CONTEXT, seed)
 
-  const surface = <ChatSurface aboveComposer={aboveComposer} allowNewChat />
+  const surface = (
+    <ChatSurface
+      dailyPick={!!header}
+      aboveComposer={aboveComposer}
+      allowNewChat
+    />
+  )
   if (!header) return surface
 
+  if (!resolved) return null
   return <FloatingChat header={header}>{surface}</FloatingChat>
 }
 

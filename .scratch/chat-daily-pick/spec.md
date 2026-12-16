@@ -8,6 +8,24 @@ When I open Recipe Chat, I want help deciding what to cook. The welcome screen m
 
 Start with the signed-in general Chat. Lead with a time-aware question and one personalized suggestion, “Today’s pick”. Show two alternatives, then More ideas, a compact Taste Profile summary and Quick filters. Keep the header and composer floating over one scrollable view from welcome through the entire Chat. Preserve the user’s place, draft and current choices as they read, send and recover.
 
+## Selected design — B, Daily pick
+
+These captures show the reviewed dark theme. Ignore the prototype switcher at the bottom. Follow the sizing guidance below for production controls, which changed after these captures.
+
+### Phone welcome
+
+![Daily pick with floating header and composer at 375px](references/b-phone.png)
+
+### Desktop after scrolling
+
+![Padded preferences row on hover and Quick filters between floating controls](references/b-desktop.png)
+
+### Failed Message
+
+![Separate Retry and Edit actions on a phone](references/b-retry.png)
+
+The original interactive comparison lives on the local `codex/chat-prototype` branch at commit `91e375ae`, route `/chat/prototype?variant=B`. These captures include later layout revisions.
+
 ## User Stories
 
 1. As a returning cook, I want my current general Chat to resume so that I can continue planning.

@@ -92,11 +92,13 @@ export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
   // falling back to the context's most recent chat. Remembering the id is what
   // makes the adoption survive a second effect pass — React's dev-only double
   // invoke re-runs the clear effect above, which blanks `chatId` again.
+  const [resolvedScope, setResolvedScope] = useState<string>()
   const adopted = useRef<{ scopeKey: string; chatId: string } | null>(null)
   const scopeKey = `${context.page}:${recipeId ?? ''}`
 
   useEffect(() => {
     if (!isSuccess) return
+    setResolvedScope(scopeKey)
 
     const { pendingChat, setPendingChat } = useChatStore.getState()
     const isPendingHere =
@@ -117,6 +119,8 @@ export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
 
     setChatId(data?.id ?? '')
   }, [isSuccess, data, context.page, recipeId, scopeKey, setChatId])
+
+  return isSuccess && resolvedScope === scopeKey
 }
 
 function shouldSeedResumableChat(

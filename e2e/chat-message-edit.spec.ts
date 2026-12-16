@@ -397,6 +397,19 @@ test('floating chat keeps the first and last content clear across a send', async
   await page.setViewportSize({ width: 1280, height: 720 })
   await checkLayout(first, last)
   await expect(header).toHaveCSS('width', '640px')
+  const pick = page.getByRole('button', { name: /Today’s pick/ })
+  await expect(pick).toHaveCSS('padding', '22px')
+  await expect(pick).toHaveCSS('border-radius', '18px')
+  await expect(pick).toHaveCSS('transition-duration', '0s')
+  const surface = await pick.evaluate(
+    (el) => getComputedStyle(el).backgroundColor
+  )
+  await pick.hover({ position: { x: 11, y: 20 } })
+  await expect(pick).not.toHaveCSS('background-color', surface)
+  await expect(pick.locator('strong')).toHaveCSS(
+    'text-decoration-line',
+    'underline'
+  )
   await page.setViewportSize({ width: 320, height: 540 })
   await input.press('Enter')
   await expect.poll(() => replies.length).toBe(1)
@@ -427,6 +440,12 @@ test('floating chat supports Spanish, enlarged text and keyboard focus', async (
     await expect(action).toHaveCSS('width', '36px')
     await expect(action).toHaveCSS('height', '36px')
   }
+  const pick = page.getByRole('button', { name: /La elección de hoy/ })
+  const fresh = page.getByRole('button', { name: 'Nuevo chat' })
+  await pick.or(fresh).waitFor()
+  if (await fresh.isVisible()) await fresh.click()
+  await expect(pick).toBeVisible()
+  await expect(page.getByText(/Alice/)).toBeVisible()
   await page.addStyleTag({ content: 'html { font-size: 200% }' })
   await settings.focus()
   await page.keyboard.press('Tab')
@@ -455,4 +474,67 @@ test('floating chat supports Spanish, enlarged text and keyboard focus', async (
   expect(
     await conversation.evaluate((el) => el.scrollWidth - el.clientWidth)
   ).toBe(0)
+})
+
+test.describe('Daily pick', () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 740 } })
+
+  for (const action of ['padding', 'title', 'tap', 'Enter', 'Space']) {
+    test(`${action} sends just the prompt once and keeps the draft`, async ({
+      page,
+      replies
+    }) => {
+      await page.goto('/chat')
+      const pick = page.getByRole('button', { name: /Today’s pick/ })
+      const fresh = page.getByRole('button', { name: 'New chat' })
+      await pick.or(fresh).waitFor()
+      if (await fresh.isVisible()) await fresh.click()
+      const input = page.locator('#chat-composer-input')
+      await input.fill('Save this for later')
+      const prompt = await pick.locator('strong').innerText()
+      if (action === 'padding') await pick.click({ position: { x: 11, y: 20 } })
+      else if (action === 'title') await pick.getByText(prompt).click()
+      else if (action === 'tap') await pick.tap()
+      else {
+        await page.keyboard.press('Tab')
+        await pick.focus()
+        await expect(pick).toHaveCSS('outline-style', 'solid')
+        await expect(pick.locator('strong')).toHaveCSS(
+          'text-decoration-line',
+          'underline'
+        )
+        await page.keyboard.press(action)
+      }
+      await expect.poll(() => replies.length).toBe(1)
+      expect(replies[0].request.messages.map((m) => m.content)).toEqual([
+        prompt
+      ])
+      await expect(input).toHaveValue('Save this for later')
+    })
+  }
+  test('resumes messages without showing the welcome', async ({ page }) => {
+    await seedChat()
+    await page.addInitScript(() => {
+      new MutationObserver((records) => {
+        for (const record of records)
+          for (const node of record.addedNodes) {
+            if (
+              node instanceof HTMLElement &&
+              [node, ...node.querySelectorAll('button')].some(
+                (el) =>
+                  el.matches('button') &&
+                  el.textContent?.includes('Today’s pick')
+              )
+            )
+              document.documentElement.dataset.sawWelcome = 'yes'
+          }
+      }).observe(document, { childList: true, subtree: true })
+    })
+    await page.goto('/chat')
+    await expect(page.getByText('Earlier dinner request')).toBeAttached()
+    await expect(page.locator('html')).not.toHaveAttribute(
+      'data-saw-welcome',
+      'yes'
+    )
+  })
 })

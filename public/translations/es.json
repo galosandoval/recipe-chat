@@ -227,6 +227,27 @@
     "conversation": "Conversación",
     "scrollToLatest": "Ir al último mensaje",
     "stopReply": "Detener respuesta",
+    "dailyPick": {
+      "morning": {
+        "greeting": "Buenos días",
+        "question": "¿Qué desayunamos?",
+        "prompt": "Tazón de manzana y canela para desayunar"
+      },
+      "afternoon": {
+        "greeting": "Buenas tardes",
+        "question": "¿Qué comemos?",
+        "prompt": "Arroz crujiente con aderezo de limón"
+      },
+      "evening": {
+        "greeting": "Buenas noches",
+        "question": "¿Qué cenamos?",
+        "prompt": "Tacos de verduras ahumadas"
+      },
+      "label": "La elección de hoy",
+      "hint": "Una idea sencilla para empezar",
+      "quick": "Algo listo en 20 minutos",
+      "discover": "Llévame a las islas griegas"
+    },
     "newChat": "Nuevo chat",
     "send": "Enviar mensaje",
     "editMessage": "Editar",

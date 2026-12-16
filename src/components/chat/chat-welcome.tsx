@@ -1,4 +1,6 @@
-import { type MouseEvent } from 'react'
+import { Button as PromptButton } from '~/components/ui/button'
+import { cn } from '~/lib/utils'
+import { useState, type MouseEvent } from 'react'
 import { useTranslations } from '~/hooks/use-translations'
 import {
   LoginDrawerDialog,
@@ -9,6 +11,12 @@ import { useChatStore } from './chat-store'
 import { useChatSessionContext } from './use-chat-session'
 import { Button } from '~/components/button'
 import {
+  ArrowUpRightIcon,
+  ClockIcon,
+  CompassIcon,
+  SunriseIcon,
+  SunIcon,
+  SunsetIcon,
   SparklesIcon,
   UserPlusIcon,
   UtensilsIcon,
@@ -47,12 +55,13 @@ function useContextWelcome() {
   }
 }
 
-export function ChatWelcome() {
+export function ChatWelcome({ dailyPick }: { dailyPick?: boolean }) {
   const messages = useChatStore((state) => state.messages)
   const reset = useChatStore((state) => state.reset)
   const { isStreaming, sendMessage } = useChatSessionContext()
   const session = useSession()
   const welcome = useContextWelcome()
+  const page = useChatDrawerStore((s) => s.context.page)
   const isAuthenticated = session.status === 'authenticated'
 
   const handleFillMessage = (e: MouseEvent<HTMLButtonElement>) => {
@@ -65,6 +74,23 @@ export function ChatWelcome() {
     }
 
     sendMessage(messageContent)
+  }
+
+  const footer = (
+    <>
+      {isAuthenticated && <ChatOptions />}
+      <FiltersByUser />
+      {isAuthenticated && <TasteProfileSummary />}
+    </>
+  )
+
+  if (isAuthenticated && dailyPick && page === 'recipes') {
+    return (
+      <div className='flex flex-col gap-5'>
+        <DailyPick firstName={session.data.user.name?.trim()} />
+        {footer}
+      </div>
+    )
   }
 
   return (
@@ -111,11 +137,7 @@ export function ChatWelcome() {
         </div>
       </div>
 
-      {isAuthenticated && <ChatOptions />}
-
-      <FiltersByUser />
-
-      {isAuthenticated && <TasteProfileSummary />}
+      {footer}
 
       <Auth />
     </div>
@@ -210,7 +232,7 @@ function TasteProfileSummary() {
         <ProfileRow label={t.valueProps.skill}>
           <Badge
             variant='muted'
-            labelClassName='text-xs capitalize'
+            labelClassName='floating:whitespace-normal text-xs capitalize'
             label={profile.cookingSkill}
           />
         </ProfileRow>
@@ -218,7 +240,7 @@ function TasteProfileSummary() {
         <ProfileRow label={t.valueProps.household}>
           <Badge
             variant='muted'
-            labelClassName='text-xs capitalize'
+            labelClassName='floating:whitespace-normal text-xs capitalize'
             label={profile.householdSize.toString()}
           />
         </ProfileRow>
@@ -229,7 +251,7 @@ function TasteProfileSummary() {
               {profile.cuisinePreferences.map((c) => (
                 <Badge
                   variant='muted'
-                  labelClassName='text-xs capitalize'
+                  labelClassName='floating:whitespace-normal text-xs capitalize'
                   label={c}
                   key={c}
                 />
@@ -244,7 +266,7 @@ function TasteProfileSummary() {
               {activeDietary.map((r) => (
                 <Badge
                   variant='muted'
-                  labelClassName='text-xs capitalize'
+                  labelClassName='floating:whitespace-normal text-xs capitalize'
                   label={r}
                   key={r}
                 />
@@ -259,7 +281,7 @@ function TasteProfileSummary() {
               {profile.healthGoals.map((g) => (
                 <Badge
                   variant='muted'
-                  labelClassName='text-xs capitalize'
+                  labelClassName='floating:whitespace-normal text-xs capitalize'
                   label={g}
                   key={g}
                 />
@@ -314,5 +336,93 @@ function Auth() {
         />
       </div>
     </div>
+  )
+}
+
+function DailyPick({ firstName }: { firstName?: string }) {
+  const copy = useTranslations().chat.dailyPick
+  const [hour] = useState(() => new Date().getHours())
+  const period = hour < 11 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'
+  const meal = copy[period]
+  const MealIcon = {
+    morning: SunriseIcon,
+    afternoon: SunIcon,
+    evening: SunsetIcon
+  }[period]
+  return (
+    <div className='@container flex flex-col gap-3'>
+      <div className='mb-2'>
+        <p className='text-muted-foreground flex items-center gap-2 text-sm font-semibold'>
+          <MealIcon className='text-primary size-5' aria-hidden='true' />
+          {meal.greeting}
+          {firstName && `, ${firstName}`}
+        </p>
+        <h1 className='mt-1 font-[family-name:ChatSerif] text-[2rem] leading-tight font-bold @lg:text-[2.5rem]'>
+          {meal.question}
+        </h1>
+      </div>
+      <Suggestion
+        label={copy.label}
+        title={meal.prompt}
+        hint={copy.hint}
+        featured
+      />
+      <div className='grid gap-3 @min-[20rem]:grid-cols-2'>
+        <Suggestion
+          icon={<ClockIcon aria-hidden='true' />}
+          title={copy.quick}
+        />
+        <Suggestion
+          icon={<CompassIcon aria-hidden='true' />}
+          title={copy.discover}
+        />
+      </div>
+    </div>
+  )
+}
+
+function Suggestion({
+  label,
+  title,
+  hint,
+  featured,
+  icon
+}: {
+  icon?: React.ReactNode
+  label?: string
+  title: string
+  hint?: string
+  featured?: boolean
+}) {
+  const { sendMessage, isStreaming } = useChatSessionContext()
+  return (
+    <PromptButton
+      type='button'
+      disabled={isStreaming}
+      onClick={() => sendMessage(title, { preserveDraft: true })}
+      className={cn(
+        'group h-auto w-full min-w-0 justify-between gap-3 rounded-[18px] text-left whitespace-normal focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none',
+        featured
+          ? 'text-background bg-(--olive) p-[22px] hover:bg-(--olive)/95'
+          : 'bg-card text-foreground border-foreground/15 hover:bg-bubble items-start border p-3.5'
+      )}
+    >
+      <span className='flex min-w-0 flex-col gap-2'>
+        {icon && <span className='text-primary mb-1'>{icon}</span>}
+        {label && <span className='text-sm font-semibold'>{label}</span>}
+        <strong
+          className={cn(
+            'leading-snug font-semibold underline-offset-4 group-hover:underline group-focus-visible:underline',
+            featured
+              ? 'font-[family-name:ChatSerif] text-2xl leading-tight'
+              : 'text-base'
+          )}
+        >
+          {title}
+        </strong>
+        {hint && <span className='text-sm font-normal'>{hint}</span>}
+      </span>
+      {featured && <ArrowUpRightIcon aria-hidden='true' />}
+    </PromptButton>
   )
 }

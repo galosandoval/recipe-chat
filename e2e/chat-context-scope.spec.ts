@@ -58,7 +58,7 @@ test('a recipe chat is scoped to its recipe; the general chat stays separate and
 
   // 2. General /chat page: a separate, blank conversation — no bleed-through.
   await page.goto('/chat')
-  await expect(page.getByText('Recipe Assistant')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Today’s pick/ })).toBeVisible()
   await expect(page.getByText(RECIPE_MESSAGE)).toHaveCount(0)
 
   await page.screenshot({

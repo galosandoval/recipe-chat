@@ -58,9 +58,10 @@ import type { StreamRole } from '~/schemas/messages-schema'
 export type ChatSession = {
   messages: MessageWithRecipes[]
   isStreaming: boolean
+  storedChatEmpty: boolean
   inputRef: RefObject<HTMLTextAreaElement | null>
   /** Send a user Message and stream the assistant's reply. */
-  sendMessage: (content: string) => void
+  sendMessage: (content: string, options?: { preserveDraft: boolean }) => void
   /** Expand a Recipe Option card into a full Recipe, keeping the card's id. */
   generateRecipe: (recipeId: string, name: string, description: string) => void
   /** Stop the in-flight stream. */
@@ -112,17 +113,21 @@ export function useChatSession(options?: {
       return true
     }
   })
-  useStoredChat(
+  const storedChatEmpty = useStoredChat(
     storage,
     stoppedPromptId,
     !!edit.editingMessageId || edit.isSavingEdit
   )
 
-  function submit(content: string, generatedPrompt: boolean) {
+  function submit(
+    content: string,
+    generatedPrompt: boolean,
+    preserveDraft = false
+  ) {
     const state = useChatStore.getState()
     const prompt = { ...userMessageDTO(content, state.chatId), generatedPrompt }
     addMessage(prompt)
-    setInput('')
+    if (!preserveDraft) setInput('')
     requestReply([...state.messages, prompt])
   }
 
@@ -134,8 +139,9 @@ export function useChatSession(options?: {
     )
   }
 
-  function sendMessage(content: string) {
-    if (content.trim() && canSubmit()) submit(content, false)
+  function sendMessage(content: string, options?: { preserveDraft: boolean }) {
+    if (content.trim() && canSubmit())
+      submit(content, false, options?.preserveDraft)
   }
 
   function generateRecipe(recipeId: string, name: string, description: string) {
@@ -150,6 +156,7 @@ export function useChatSession(options?: {
   return {
     messages,
     isStreaming,
+    storedChatEmpty,
     inputRef,
     focusInput: () => inputRef.current?.focus(),
     sendMessage,
@@ -482,6 +489,8 @@ function useStoredChat(
       toast.error(error.data?.stack ?? error.message)
     }
   }, [queryStatus, error])
+
+  return queryStatus === 'success' && data?.messages.length === 0
 }
 
 function useFinishTurn({ persistGenerated, persistUpsert }: ChatPersistence) {

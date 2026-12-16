@@ -29,9 +29,11 @@ import { GenerateMessageForm } from './generate-message-form'
 import { AnimatePresence } from '~/components/motion/animate-presence'
 
 export function ChatSurface({
+  dailyPick,
   aboveComposer,
   allowNewChat
 }: {
+  dailyPick?: boolean
   aboveComposer?: React.ReactNode
   allowNewChat?: boolean
 }) {
@@ -39,7 +41,7 @@ export function ChatSurface({
     <ChatSessionProvider>
       <div className='flex min-h-0 flex-1 flex-col'>
         <div className='min-h-0 flex-1'>
-          <ChatTranscript />
+          <ChatTranscript dailyPick={dailyPick} />
         </div>
         {aboveComposer}
         <div
@@ -93,14 +95,17 @@ function NewChatButton() {
   )
 }
 
-function ChatTranscript() {
+function ChatTranscript({ dailyPick }: { dailyPick?: boolean }) {
   const t = useTranslations()
   const { messages, chatId } = useChatStore()
-  const isNewChat = !chatId && messages.length === 0
+  const { storedChatEmpty } = useChatSessionContext()
+  const isNewChat =
+    messages.length === 0 && (!chatId || (dailyPick && storedChatEmpty))
+  const loading = !isNewChat && messages.length === 0
 
   return (
     <MessageScrollerProvider
-      key={chatId && !messages.length ? 'loading' : 'conversation'}
+      key={loading ? 'loading' : 'conversation'}
       autoScroll={!isNewChat}
       defaultScrollPosition={isNewChat ? 'start' : 'end'}
       scrollPreviousItemPeek={16}
@@ -117,8 +122,8 @@ function ChatTranscript() {
             )}
           >
             <div className='empty:hidden'>
-              {isNewChat && <ChatWelcome />}
-              {chatId && messages.length === 0 && <ScreenLoader />}
+              {isNewChat && <ChatWelcome dailyPick={dailyPick} />}
+              {loading && <ScreenLoader />}
             </div>
             <Messages data={messages} />
           </MessageScrollerContent>
