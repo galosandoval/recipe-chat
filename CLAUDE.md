@@ -2,7 +2,9 @@ When reporting information to me, be extremely concise and sacrifice grammar for
 
 ## Coding standards
 
-Binding for code you write or change here. Read only the ones governing the code in front of you — don't load the whole set.
+Read [Recipe Chat overrides](docs/standards/project-overrides.md) first. They take precedence over the shared standards. Then read only the references below that apply to your changes. Both are binding.
+
+The five references are generated from `galosandoval/skills`. Keep local rules in the overrides file. To check for updates, run `scripts/sync-standards.sh /path/to/recipe-chat-v1 --check` from the skills checkout. Omit `--check` to sync.
 
 | Read this                                                                                  | When                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

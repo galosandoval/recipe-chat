@@ -21,3 +21,12 @@ yarn.lock
 
 # Misc generated
 **/parser-test/ingredients.json
+
+# Shared standards tracked by SHA-256 in the sync manifest
+AGENTS.md
+docs/standards/doc-comments.md
+docs/standards/prisma-migrations.md
+docs/standards/react-preferences.md
+docs/standards/third-party-encapsulation.md
+docs/standards/typescript-style.md
+docs/standards/.standards-sync.json
