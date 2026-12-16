@@ -40,7 +40,10 @@ export function ChatSurface({
           <ChatTranscript />
         </div>
         {aboveComposer}
-        <div className='bg-background z-20 mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl'>
+        <div
+          data-chat-composer
+          className='bg-background z-20 mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl'
+        >
           <div className='flex items-center empty:hidden'>
             <div className='min-w-0 flex-1 empty:hidden'>
               <BottomActiveFilters />

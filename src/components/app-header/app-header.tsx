@@ -29,6 +29,16 @@ export const AppHeader = () => {
     return <RecipeByIdNavbar />
   }
 
+  if (pathname === '/chat') {
+    return (
+      <header>
+        <nav className='grid grid-cols-[auto_1fr_auto] items-center gap-2 px-2 py-1 text-center'>
+          <ChatHeader />
+        </nav>
+      </header>
+    )
+  }
+
   const isChatHistory = pathname === CHAT_HISTORY_PATH
 
   return (
@@ -65,6 +75,7 @@ function HeaderNav({ children }: { children: ReactNode }) {
 }
 
 export const BottomNav = () => {
+  const pathname = usePathname()
   const isVisible = useNavChromeVisible()
 
   if (!isVisible) {
@@ -72,7 +83,10 @@ export const BottomNav = () => {
   }
 
   return (
-    <div className='w-full md:hidden'>
+    <div
+      data-chat-nav={pathname === '/chat' || undefined}
+      className='w-full md:hidden'
+    >
       <div className='mx-auto flex w-full max-w-2xl justify-center sm:pb-3'>
         <div className='glass-element from-background/30 to-background text-foreground border-muted-foreground/20 w-full border-t bg-gradient-to-t sm:rounded-md sm:border'>
           <BottomNavTabs />

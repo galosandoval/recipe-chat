@@ -30,7 +30,10 @@ export function SidebarNav() {
   }
 
   return (
-    <aside className='border-muted-foreground/20 bg-background hidden w-56 shrink-0 flex-col border-r md:flex'>
+    <aside
+      data-chat-nav={pathname === '/chat' || undefined}
+      className='border-muted-foreground/20 bg-background hidden w-56 shrink-0 flex-col border-r md:flex'
+    >
       <div className='px-5 py-4'>
         <h1 className='text-base font-semibold'>{t.nav.appName}</h1>
       </div>
@@ -58,10 +61,12 @@ export function SidebarNav() {
         })}
       </nav>
 
-      <div className='mt-auto flex flex-col items-start gap-1 px-3 pb-4'>
-        <ChatHistoryButton showLabel />
-        <NavDropdownMenu showLabel />
-      </div>
+      {pathname !== '/chat' && (
+        <div className='mt-auto flex flex-col items-start gap-1 px-3 pb-4'>
+          <ChatHistoryButton showLabel />
+          <NavDropdownMenu showLabel />
+        </div>
+      )}
     </aside>
   )
 }

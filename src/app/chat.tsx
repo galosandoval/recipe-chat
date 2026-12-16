@@ -1,13 +1,16 @@
 'use client'
 
+import { useLayoutEffect, useRef } from 'react'
 import { ChatSurface } from '~/components/chat/chat-surface'
 import { useResumeChat, type ResumeChatSeed } from '~/hooks/use-resume-chat'
 import { RECIPES_CONTEXT } from '~/schemas/chats-schema'
 
 export function Chat({
   seed,
+  header,
   aboveComposer
 }: {
+  header?: React.ReactNode
   seed?: ResumeChatSeed
   aboveComposer?: React.ReactNode
 }) {
@@ -15,5 +18,59 @@ export function Chat({
   // keep the chats-drawer filter synced to it.
   useResumeChat(RECIPES_CONTEXT, seed)
 
-  return <ChatSurface aboveComposer={aboveComposer} allowNewChat />
+  const surface = <ChatSurface aboveComposer={aboveComposer} allowNewChat />
+  if (!header) return surface
+
+  return <FloatingChat header={header}>{surface}</FloatingChat>
+}
+
+function FloatingChat({
+  header,
+  children
+}: {
+  header: React.ReactNode
+  children: React.ReactNode
+}) {
+  const frame = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const root = frame.current
+    const top = root?.querySelector('header')
+    const bottom = root?.querySelector<HTMLElement>('[data-chat-composer]')
+    if (!root || !top || !bottom) return
+
+    const measure = () => {
+      root.style.setProperty('--header-height', `${top.offsetHeight}px`)
+      root.style.setProperty('--composer-height', `${bottom.offsetHeight}px`)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(top)
+    observer.observe(bottom)
+    measure()
+
+    const viewport = window.visualViewport
+    const fitKeyboard = () => {
+      if (!viewport || viewport.scale !== 1) return
+      root.style.setProperty('--visible-height', `${viewport.height}px`)
+      root.style.top = `${viewport.offsetTop}px`
+    }
+    fitKeyboard()
+    viewport?.addEventListener('resize', fitKeyboard)
+    viewport?.addEventListener('scroll', fitKeyboard)
+    return () => {
+      observer.disconnect()
+      viewport?.removeEventListener('resize', fitKeyboard)
+      viewport?.removeEventListener('scroll', fitKeyboard)
+    }
+  }, [])
+
+  return (
+    <div
+      ref={frame}
+      className='floating-chat relative flex min-h-0 flex-1 flex-col'
+    >
+      {header}
+      <main className='flex min-h-0 flex-1 flex-col'>{children}</main>
+    </div>
+  )
 }

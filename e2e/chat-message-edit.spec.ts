@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type Page, type Locator } from '@playwright/test'
 import { once } from 'node:events'
 import { json } from 'node:stream/consumers'
 import { createServer, type ServerResponse } from 'node:http'
@@ -348,4 +348,106 @@ test('refreshes an unseen reply and keeps the edit draft for retry', async ({
   sendText(replies[0], 'Retry succeeded', true)
   await expect(page.getByText('Retry succeeded')).toBeVisible()
   await expect(page.getByText('Reply from another tab')).toHaveCount(0)
+})
+
+test('floating chat keeps the first and last content clear across a send', async ({
+  page,
+  replies
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
+  await page.goto('/chat')
+  const input = page.getByPlaceholder(/Ask about a recipe|Follow up/i)
+  await expect(input).toBeVisible()
+  const fresh = page.getByRole('button', { name: /new chat/i })
+  if (await fresh.isVisible()) await fresh.click()
+  const viewport = page.getByLabel('Conversation', { exact: true })
+  const header = page.getByRole('banner')
+  const first = viewport.getByRole('heading').first()
+  await expect(first).toBeVisible()
+
+  async function checkLayout(
+    start: Locator,
+    end: Locator,
+    lowerControl: Locator
+  ) {
+    await expect(header).toBeVisible()
+    const bounds = await viewport.boundingBox()
+    expect(bounds?.y).toBe(0)
+    expect(
+      await viewport.evaluate((el) => el.scrollWidth - el.clientWidth)
+    ).toBe(0)
+    expect(bounds!.x + bounds!.width).toBe(page.viewportSize()!.width)
+    await viewport.evaluate((el) => el.scrollTo(0, 0))
+    await expect
+      .poll(async () => {
+        const top = await header.boundingBox()
+        return (await start.boundingBox())!.y - top!.y - top!.height
+      })
+      .toBeGreaterThanOrEqual(0)
+    await viewport.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await expect
+      .poll(async () => {
+        const last = await end.boundingBox()
+        return (await lowerControl.boundingBox())!.y - last!.y - last!.height
+      })
+      .toBeGreaterThanOrEqual(0)
+  }
+
+  const last = viewport.getByRole('button').last()
+  await input.fill('Pasta with vegetables '.repeat(10))
+  await checkLayout(first, last, input)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await checkLayout(first, last, input)
+  await expect(header).toHaveCSS('width', '640px')
+  await page.setViewportSize({ width: 320, height: 540 })
+  await input.press('Enter')
+  await expect.poll(() => replies.length).toBe(1)
+  sendText(replies[0], 'Dinner ideas '.repeat(200) + 'Enjoy dinner.', true)
+  const request = viewport.getByText(/^Pasta with vegetables/)
+  const reply = viewport.getByText(/Enjoy dinner\.$/)
+  await expect(reply).toBeVisible()
+  await expect(fresh).toBeVisible()
+  await checkLayout(request, reply, fresh)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await checkLayout(request, reply, fresh)
+})
+
+test('floating chat supports Spanish, enlarged text and keyboard focus', async ({
+  page,
+  baseURL
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page
+    .context()
+    .addCookies([{ name: 'NEXT_LOCALE', value: 'es', url: baseURL! }])
+  await page.goto('/chat')
+  const header = page.getByRole('banner')
+  const settings = header.getByRole('button', { name: 'Ajustes' })
+  const history = page.getByRole('button', { name: 'Historial de chats' })
+  for (const action of [settings, history]) {
+    await expect(action).toHaveCSS('width', '36px')
+    await expect(action).toHaveCSS('height', '36px')
+  }
+  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  await settings.focus()
+  await page.keyboard.press('Tab')
+  await expect(history).toBeFocused()
+  await expect(history).toHaveCSS('outline-style', 'solid')
+  for (const target of [
+    settings,
+    history,
+    page.getByRole('button', { name: 'Enviar mensaje' })
+  ]) {
+    const rect = await target.boundingBox()
+    expect(rect!.width).toBeGreaterThanOrEqual(24)
+    expect(rect!.height).toBeGreaterThanOrEqual(24)
+    await expect(target).toBeInViewport({ ratio: 1 })
+  }
+  const conversation = page.getByLabel('Conversación', { exact: true })
+  await expect(conversation).toBeVisible()
+  expect(
+    await conversation.evaluate((el) => el.scrollWidth - el.clientWidth)
+  ).toBe(0)
 })

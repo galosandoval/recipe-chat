@@ -1,7 +1,9 @@
+import '../floating-chat.css'
 import { redirect } from 'next/navigation'
 import { auth } from '~/server/auth'
 import { api } from '~/trpc/server'
 import { RECIPES_CONTEXT } from '~/schemas/chats-schema'
+import { AppHeader } from '~/components/app-header/app-header'
 import { Chat } from '../chat'
 import { ChatInitialDataProvider } from './chat-initial-data'
 
@@ -38,7 +40,7 @@ export default async function ChatPage() {
       userId={session.user.id}
       data={{ tasteProfile, filters, pantry }}
     >
-      <Chat seed={seed} />
+      <Chat seed={seed} header={<AppHeader />} />
     </ChatInitialDataProvider>
   )
 }
