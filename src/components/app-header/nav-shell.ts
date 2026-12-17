@@ -1,5 +1,7 @@
 'use client'
 
+import { useContext } from 'react'
+import { DesktopNavigationContext } from './navigation-frame'
 import { useSession } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
 import { useRecipeSlug } from '~/hooks/use-recipe-slug'
@@ -13,10 +15,6 @@ import {
 /** The Chat History route, which swaps the app header for a back header. */
 export const CHAT_HISTORY_PATH = '/chat/history'
 
-/**
- * The three top-level sections, shared by the mobile bottom tab bar and the
- * `md+` sidebar so both render the same routes, icons, and accessible names.
- */
 export const NAV_ITEMS = [
   { value: '/chat', Icon: MessageSquareIcon, label: 'chat' },
   { value: '/recipes', Icon: CookingPotIcon, label: 'recipes' },
@@ -35,20 +33,16 @@ export const ACTIVE_NAV_ITEM_CLASSES =
 
 /** Whether `pathname` is inside the section a nav item points at. */
 export function isNavItemCurrent(pathname: string, value: string) {
-  return pathname.includes(value)
+  return pathname === value || pathname.startsWith(`${value}/`)
 }
 
-/**
- * Whether the app's nav chrome belongs on screen: signed in, and not on a
- * screen that deliberately hides chrome (the Recipe detail, which brings its
- * own back/edit bar). The bottom tab bar and the `md+` sidebar are the same
- * chrome at two widths, so both read this — and the header uses it to know
- * whether a sidebar is there to replace it at `md+`.
- */
-export function useNavChromeVisible() {
+export function useNavigationLayout() {
   const { data: session } = useSession()
   const pathname = usePathname()
   const slug = useRecipeSlug()
 
-  return !!session && pathname !== `/recipes/${slug}`
+  const desktop = useContext(DesktopNavigationContext)
+  if (pathname === `/recipes/${slug}`) return 'recipe-detail'
+  if (!session) return 'guest'
+  return desktop ? 'desktop' : 'compact'
 }

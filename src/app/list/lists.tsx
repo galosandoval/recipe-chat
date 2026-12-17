@@ -240,7 +240,7 @@ function AggregatedListItem({
   const editable = !group.unmeasured && group.quantity != null && !!group.unit
 
   return (
-    <div className='hover:bg-muted/50 flex w-full items-center gap-2 rounded-md border p-3'>
+    <div className='hover:bg-muted/50 flex w-full flex-wrap items-center gap-2 rounded-md border p-3'>
       {editable && (
         <QuantityEditor
           value={group.quantity ?? 0}
@@ -250,7 +250,7 @@ function AggregatedListItem({
         />
       )}
       <Toggle
-        className='flex-1 border-0 p-0 hover:bg-transparent'
+        className='min-w-[min(100%,8rem)] flex-1 border-0 p-0 hover:bg-transparent'
         pressed={group.checked}
         id={group.ingredientIds.join(',')}
         label={

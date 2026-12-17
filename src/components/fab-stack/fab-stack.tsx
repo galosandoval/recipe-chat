@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { DesktopNavigationContext } from '../app-header/navigation-frame'
+import { useContext, useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { motion } from 'motion/react'
 import { AnimatePresence } from '~/components/motion/animate-presence'
@@ -59,7 +60,8 @@ export function FabStack() {
 
   const hasNoBottomElement = pathname.includes('/recipes/')
 
-  let bottom = 'bottom-16 sm:bottom-6'
+  const desktop = useContext(DesktopNavigationContext)
+  let bottom = desktop ? 'bottom-6' : 'bottom-16 sm:bottom-20'
   if (hasNoBottomElement) {
     bottom = 'bottom-3'
   } else if (!hasNoBottomElement && shouldMoveForInput) {

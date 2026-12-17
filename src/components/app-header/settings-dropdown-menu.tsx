@@ -41,7 +41,6 @@ import { CreateParsedRecipe } from '~/app/recipes/create-recipe-button'
 import { TasteProfileDrawer } from '~/components/taste-profile/taste-profile-drawer'
 import { useTasteProfileDrawerStore } from '~/components/taste-profile/taste-profile-drawer-store'
 import { useAppRouter } from '~/hooks/use-app-router'
-import { cn } from '~/lib/utils'
 import { areSubscriptionsEnabled } from '~/lib/billing-config'
 
 const preferredUnitsFormSchema = z.object({
@@ -49,11 +48,7 @@ const preferredUnitsFormSchema = z.object({
   preferredVolumeUnit: z.string()
 })
 
-export function NavDropdownMenu({
-  showLabel = false
-}: {
-  showLabel?: boolean
-}) {
+export function NavDropdownMenu() {
   const t = useTranslations()
   const [isSignUpOpen, setIsSignUpOpen] = useState(false)
   const [isLoginOpen, setIsLoginOpen] = useState(false)
@@ -137,14 +132,8 @@ export function NavDropdownMenu({
     <>
       <DropdownMenu
         trigger={
-          <Button
-            className={cn(showLabel && 'w-full justify-start gap-3')}
-            variant='ghost'
-            aria-label={t.nav.settings}
-            size={showLabel ? 'default' : 'icon'}
-          >
+          <Button variant='ghost' aria-label={t.nav.settings} size='icon'>
             <SettingsIcon />
-            {showLabel && <span>{t.nav.settings}</span>}
           </Button>
         }
         items={items}

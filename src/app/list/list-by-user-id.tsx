@@ -43,7 +43,7 @@ function ListController({ data }: { data: Ingredient[] }) {
   }
 
   return (
-    <div className='mx-2 flex flex-col py-3'>
+    <div className='mx-2 flex flex-col py-3 [overflow-wrap:anywhere]'>
       <div className='mb-2 flex items-end justify-between'>
         <div className='form-control'>
           <Toggle
@@ -56,7 +56,7 @@ function ListController({ data }: { data: Ingredient[] }) {
         </div>
       </div>
       <Lists byRecipe={byRecipe} data={data} />
-      <div className='flex w-full gap-2 pt-2'>
+      <div className='grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2 pt-2 [&>button]:h-auto [&>button]:[overflow-wrap:anywhere] [&>button]:whitespace-normal'>
         <RemoveCheckedItemsButton data={data} />
         <AddCheckedToPantryButton data={data} />
       </div>
@@ -90,7 +90,7 @@ function EmptyList() {
         <Button
           icon={<PlusIcon className='size-4' />}
           variant='default'
-          className='mt-2'
+          className='mt-2 h-auto [overflow-wrap:anywhere] whitespace-normal'
           onClick={focusFooterInput}
         >
           {t.list.addFirstItem}

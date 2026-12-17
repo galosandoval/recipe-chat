@@ -1,4 +1,6 @@
+import '@testing-library/jest-dom'
 import { screen } from '@testing-library/react'
+import { DesktopNavigationContext } from './navigation-frame'
 import { AppHeader, BottomNav } from './app-header'
 import { RouteProvider } from '~/lib/test-route-provider'
 import { renderWithTranslations, en } from '~/lib/test-translations'
@@ -11,12 +13,13 @@ jest.mock('./settings-dropdown-menu', () => ({
   NavDropdownMenu: () => <button aria-label='settings-menu' />
 }))
 
-const renderNav = (url: string) =>
-  renderWithTranslations(
+function renderNav(url: string) {
+  return renderWithTranslations(
     <RouteProvider url={url}>
       <BottomNav />
     </RouteProvider>
   )
+}
 
 const currentTab = () => document.querySelector('[aria-current="page"]')
 
@@ -51,20 +54,12 @@ it('gives only the current tab a filled plate', () => {
  * The tab height is a density decision, not a styling accident: the bar was a
  * step taller than it needed to be and cost content height on short phones.
  * Pin it, the same way the active plate is pinned above. 40px is a deliberate
- * call to go under the 44px tap-target minimum for the density; the sidebar
- * items match it.
+ * call to go under the 44px tap-target minimum for the density.
  */
 it('keeps the tabs at the shortened height', () => {
   renderNav('/recipes')
 
-  expect(tabFor(en.nav.recipes).className).toContain('h-10')
-})
-
-/** At `md+` the sidebar owns navigation, so the two must never both show. */
-it('stops rendering at md, where the sidebar takes over', () => {
-  const { container } = renderNav('/recipes')
-
-  expect(container.firstElementChild?.className).toContain('md:hidden')
+  expect(tabFor(en.nav.recipes).className).toContain('min-h-10')
 })
 
 it('keeps the header at md for a signed-out visitor', () => {
@@ -80,13 +75,40 @@ it('keeps the header at md for a signed-out visitor', () => {
   expect(screen.queryByRole('button', { name: 'settings-menu' })).toBeTruthy()
 })
 
-it('keeps the chat header at md alongside the sidebar', () => {
+it('puts navigation in a single desktop banner on Chat', () => {
   renderWithTranslations(
-    <RouteProvider url='/chat'>
+    <DesktopNavigationContext.Provider value={true}>
+      <RouteProvider url='/chat'>
+        <AppHeader />
+        <BottomNav />
+      </RouteProvider>
+    </DesktopNavigationContext.Provider>
+  )
+
+  expect(screen.getByRole('banner')).toContainElement(
+    screen.getByRole('navigation')
+  )
+  expect(screen.getByText(en.nav.appName)).toBeVisible()
+  expect(
+    screen.getByRole('link', { name: en.nav.chat, current: 'page' })
+  ).toHaveAttribute('href', '/chat')
+  expect(screen.getByRole('button', { name: 'settings-menu' })).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: en.chat.history.title })
+  ).toBeVisible()
+})
+
+it('keeps only recipe actions on detail screens', () => {
+  renderWithTranslations(
+    <RouteProvider url='/recipes/pesto' params={{ slug: 'pesto' }}>
       <AppHeader />
+      <BottomNav />
     </RouteProvider>
   )
 
-  expect(screen.getByRole('banner').classList.contains('md:hidden')).toBe(false)
-  expect(screen.queryByRole('button', { name: 'settings-menu' })).toBeTruthy()
+  expect(screen.queryByRole('navigation')).toBeNull()
+  expect(screen.getByRole('button', { name: en.common.back })).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: en.recipes.byId.edit })
+  ).toBeVisible()
 })

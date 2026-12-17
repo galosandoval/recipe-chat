@@ -51,7 +51,7 @@ export function ListsView() {
         <div
           role='tablist'
           aria-label={t.nav.lists}
-          className='mx-2 mb-2 flex gap-2'
+          className='mx-2 mb-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2'
         >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.value
@@ -63,7 +63,7 @@ export function ListsView() {
                 aria-selected={isActive}
                 onClick={() => handleTabChange(tab.value)}
                 className={cn(
-                  'flex flex-1 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors duration-75 active:scale-[99%] [&_svg]:size-4',
+                  'flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium [overflow-wrap:anywhere] transition-colors duration-75 active:scale-[99%] [&_svg]:size-4',
                   isActive
                     ? 'bg-secondary text-secondary-foreground/75 border-transparent'
                     : 'text-card-foreground/75 hover:bg-muted hover:text-foreground/75 border-muted-foreground/20'
