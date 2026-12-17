@@ -7,6 +7,8 @@ import { RECIPES_CONTEXT, type ChatContext } from '~/schemas/chats-schema'
 /** The context's auto-resume chat, as the server would resolve it. */
 let resumable: { id: string } | null = null
 
+let querySucceeded = true
+
 jest.mock('next-auth/react', () => ({
   useSession: () => ({ status: 'authenticated', data: { user: { id: 'u1' } } })
 }))
@@ -21,7 +23,7 @@ jest.mock('~/trpc/react', () => ({
     }),
     chats: {
       getResumableChat: {
-        useQuery: () => ({ data: resumable, isSuccess: true })
+        useQuery: () => ({ data: resumable, isSuccess: querySucceeded })
       }
     }
   }
@@ -31,10 +33,10 @@ jest.mock('~/trpc/react', () => ({
 import { useResumeChat } from './use-resume-chat'
 
 function ChatSurface({ context }: { context: ChatContext }) {
-  useResumeChat(context)
+  const ready = useResumeChat(context)
   const chatId = useChatStore((s) => s.chatId)
 
-  return <div data-testid='chat-id'>{chatId}</div>
+  return <div data-testid='chat-id'>{ready ? chatId : 'loading'}</div>
 }
 
 const RECIPE_DETAIL_CONTEXT: ChatContext = {
@@ -52,9 +54,18 @@ const RECIPE_DETAIL_CONTEXT: ChatContext = {
 
 describe('useResumeChat', () => {
   beforeEach(() => {
+    querySucceeded = true
     resumable = null
     useChatStore.getState().reset()
     useChatStore.getState().setPendingChat(null)
+  })
+
+  it('keeps the resolved chat visible after a failed refetch', () => {
+    resumable = { id: 'saved' }
+    const { rerender } = render(<ChatSurface context={RECIPES_CONTEXT} />)
+    querySucceeded = false
+    rerender(<ChatSurface context={RECIPES_CONTEXT} />)
+    expect(screen.getByTestId('chat-id')).toHaveTextContent('saved')
   })
 
   it('adopts the context auto-resume chat', () => {

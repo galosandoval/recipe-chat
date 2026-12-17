@@ -120,7 +120,7 @@ export function useResumeChat(context: ChatContext, seed?: ResumeChatSeed) {
     setChatId(data?.id ?? '')
   }, [isSuccess, data, context.page, recipeId, scopeKey, setChatId])
 
-  return isSuccess && resolvedScope === scopeKey
+  return resolvedScope === scopeKey
 }
 
 function shouldSeedResumableChat(

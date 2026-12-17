@@ -1,6 +1,10 @@
 import { Button as PromptButton } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
-import { useState, type MouseEvent } from 'react'
+import {
+  selectChatFilters,
+  useFiltersByUserId
+} from '~/hooks/use-filters-by-user-id'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { useTranslations } from '~/hooks/use-translations'
 import {
   LoginDrawerDialog,
@@ -87,7 +91,10 @@ export function ChatWelcome({ dailyPick }: { dailyPick?: boolean }) {
   if (isAuthenticated && dailyPick && page === 'recipes') {
     return (
       <div className='flex flex-col gap-5'>
-        <DailyPick firstName={session.data.user.name?.trim()} />
+        <DailyPick
+          userId={session.data.user.id}
+          firstName={session.data.user.name?.trim()}
+        />
         {footer}
       </div>
     )
@@ -178,6 +185,8 @@ function ChatOptions() {
   )
 }
 
+const profileLabel = 'floating:whitespace-normal text-xs capitalize'
+
 function TasteProfileSummary() {
   const t = useTranslations()
   const { data: profile, isLoading } = api.tasteProfile.get.useQuery()
@@ -232,7 +241,7 @@ function TasteProfileSummary() {
         <ProfileRow label={t.valueProps.skill}>
           <Badge
             variant='muted'
-            labelClassName='floating:whitespace-normal text-xs capitalize'
+            labelClassName={profileLabel}
             label={profile.cookingSkill}
           />
         </ProfileRow>
@@ -240,7 +249,7 @@ function TasteProfileSummary() {
         <ProfileRow label={t.valueProps.household}>
           <Badge
             variant='muted'
-            labelClassName='floating:whitespace-normal text-xs capitalize'
+            labelClassName={profileLabel}
             label={profile.householdSize.toString()}
           />
         </ProfileRow>
@@ -251,7 +260,7 @@ function TasteProfileSummary() {
               {profile.cuisinePreferences.map((c) => (
                 <Badge
                   variant='muted'
-                  labelClassName='floating:whitespace-normal text-xs capitalize'
+                  labelClassName={profileLabel}
                   label={c}
                   key={c}
                 />
@@ -266,7 +275,7 @@ function TasteProfileSummary() {
               {activeDietary.map((r) => (
                 <Badge
                   variant='muted'
-                  labelClassName='floating:whitespace-normal text-xs capitalize'
+                  labelClassName={profileLabel}
                   label={r}
                   key={r}
                 />
@@ -281,7 +290,7 @@ function TasteProfileSummary() {
               {profile.healthGoals.map((g) => (
                 <Badge
                   variant='muted'
-                  labelClassName='floating:whitespace-normal text-xs capitalize'
+                  labelClassName={profileLabel}
                   label={g}
                   key={g}
                 />
@@ -339,11 +348,86 @@ function Auth() {
   )
 }
 
-function DailyPick({ firstName }: { firstName?: string }) {
+function mealPeriod(): 'morning' | 'afternoon' | 'evening' {
+  const hour = new Date().getHours()
+  if (hour < 11) return 'morning'
+  if (hour < 17) return 'afternoon'
+  return 'evening'
+}
+
+function useMealPeriod() {
+  const [period, setPeriod] = useState(mealPeriod)
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    function refresh() {
+      clearTimeout(timer)
+      const current = mealPeriod()
+      setPeriod(current)
+      const next = new Date()
+      next.setHours(
+        { morning: 11, afternoon: 17, evening: 24 }[current],
+        0,
+        0,
+        0
+      )
+      timer = setTimeout(refresh, Math.max(1, next.getTime() - Date.now()))
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+  return period
+}
+
+function useDailySuggestions(userId: string) {
   const copy = useTranslations().chat.dailyPick
-  const [hour] = useState(() => new Date().getHours())
-  const period = hour < 11 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'
+  const period = useMealPeriod()
   const meal = copy[period]
+  const { data: profile } = api.tasteProfile.get.useQuery()
+  const { data: pantry } = api.pantry.byUserId.useQuery({ userId })
+  const { data: filters } = useFiltersByUserId()
+  const ids = useChatStore((s) => s.chatFilterIds)
+  const pantryEnabled = useChatStore((s) => s.usePantry)
+  const active = selectChatFilters(filters ?? [], ids)
+  const restricted = profile?.dietaryRestrictions.some((r) => r !== 'none')
+  const ingredient =
+    pantryEnabled &&
+    pantry?.ingredients.find((i) => i.itemName?.trim())?.itemName
+  const constraints = [
+    restricted && copy.dietary,
+    ...active.map((filter) => filter.name)
+  ].filter(Boolean)
+  const servings = profile
+    ? copy.servings.replace('{count}', String(profile.householdSize))
+    : ''
+  const suffix = constraints.length ? ' · ' + constraints.join(', ') : ''
+  const customize = (title: string) => title + servings + suffix
+  let pick = meal.prompt
+  if (constraints.length) pick = meal.flexible
+  if (ingredient && !constraints.length)
+    pick = meal.pantry.replace('{ingredient}', () => ingredient)
+  return {
+    period,
+    meal,
+    copy,
+    pick: customize(pick),
+    quick: customize(meal.quick),
+    discover: customize(meal.discover)
+  }
+}
+
+function DailyPick({
+  firstName,
+  userId
+}: {
+  firstName?: string
+  userId: string
+}) {
+  const { period, meal, copy, pick, quick, discover } =
+    useDailySuggestions(userId)
   const MealIcon = {
     morning: SunriseIcon,
     afternoon: SunIcon,
@@ -361,20 +445,12 @@ function DailyPick({ firstName }: { firstName?: string }) {
           {meal.question}
         </h1>
       </div>
-      <Suggestion
-        label={copy.label}
-        title={meal.prompt}
-        hint={copy.hint}
-        featured
-      />
+      <Suggestion label={copy.label} title={pick} hint={copy.hint} featured />
       <div className='grid gap-3 @min-[20rem]:grid-cols-2'>
-        <Suggestion
-          icon={<ClockIcon aria-hidden='true' />}
-          title={copy.quick}
-        />
+        <Suggestion icon={<ClockIcon aria-hidden='true' />} title={quick} />
         <Suggestion
           icon={<CompassIcon aria-hidden='true' />}
-          title={copy.discover}
+          title={discover}
         />
       </div>
     </div>

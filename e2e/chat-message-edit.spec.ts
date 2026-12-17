@@ -361,6 +361,7 @@ test('floating chat keeps the first and last content clear across a send', async
   await expect(input).toBeVisible()
   const fresh = page.getByRole('button', { name: /new chat/i })
   if (await fresh.isVisible()) await fresh.click()
+  await checkPickContrast(page.getByRole('button', { name: /Today’s pick/ }))
   const viewport = page.getByLabel('Conversation', { exact: true })
   const header = page.getByRole('banner')
   const first = viewport.getByRole('heading').first()
@@ -442,9 +443,8 @@ test('floating chat supports Spanish, enlarged text and keyboard focus', async (
   }
   const pick = page.getByRole('button', { name: /La elección de hoy/ })
   const fresh = page.getByRole('button', { name: 'Nuevo chat' })
-  await pick.or(fresh).waitFor()
-  if (await fresh.isVisible()) await fresh.click()
-  await expect(pick).toBeVisible()
+  await showWelcome(pick, fresh)
+  await checkPickContrast(pick)
   await expect(page.getByText(/Alice/)).toBeVisible()
   await page.addStyleTag({ content: 'html { font-size: 200% }' })
   await settings.focus()
@@ -476,8 +476,57 @@ test('floating chat supports Spanish, enlarged text and keyboard focus', async (
   ).toBe(0)
 })
 
+async function showWelcome(pick: Locator, fresh: Locator) {
+  await pick.or(fresh).first().waitFor()
+  if (await fresh.isVisible()) await fresh.click()
+  await expect(pick).toBeVisible()
+}
+
+async function checkPickContrast(pick: Locator) {
+  const ratio = await pick.evaluate((button) => {
+    const context = document.createElement('canvas').getContext('2d')!
+    function luminance(color: string) {
+      context.fillStyle = color
+      context.fillRect(0, 0, 1, 1)
+      const [r, g, b] = Array.from(
+        context.getImageData(0, 0, 1, 1).data,
+        (value) => {
+          const channel = value / 255
+          return channel <= 0.04045
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4
+        }
+      )
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const style = getComputedStyle(button)
+    const background = luminance(style.backgroundColor)
+    const text = luminance(style.color)
+    return (
+      (Math.max(background, text) + 0.05) / (Math.min(background, text) + 0.05)
+    )
+  })
+  expect(ratio).toBeGreaterThanOrEqual(4.5)
+}
+
 test.describe('Daily pick', () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 740 } })
+
+  test('updates the meal on an open phone without sending', async ({
+    page,
+    replies
+  }) => {
+    await page.clock.install({ time: new Date(2026, 0, 1, 10, 55) })
+    await page.goto('/chat')
+    const pick = page.getByRole('button', { name: /Today’s pick/ })
+    await showWelcome(pick, page.getByRole('button', { name: 'New chat' }))
+    await expect(page.getByText(/Good morning/)).toBeVisible()
+    const breakfast = await pick.innerText()
+    await page.clock.fastForward('06:10:00')
+    await expect(page.getByText(/Good evening/)).toBeVisible()
+    await expect(pick).not.toHaveText(breakfast)
+    expect(replies).toHaveLength(0)
+  })
 
   for (const action of ['padding', 'title', 'tap', 'Enter', 'Space']) {
     test(`${action} sends just the prompt once and keeps the draft`, async ({
@@ -487,8 +536,7 @@ test.describe('Daily pick', () => {
       await page.goto('/chat')
       const pick = page.getByRole('button', { name: /Today’s pick/ })
       const fresh = page.getByRole('button', { name: 'New chat' })
-      await pick.or(fresh).waitFor()
-      if (await fresh.isVisible()) await fresh.click()
+      await showWelcome(pick, fresh)
       const input = page.locator('#chat-composer-input')
       await input.fill('Save this for later')
       const prompt = await pick.locator('strong').innerText()

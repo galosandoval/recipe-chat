@@ -230,22 +230,34 @@
       "morning": {
         "greeting": "Good morning",
         "question": "What’s for breakfast?",
-        "prompt": "Apple and cinnamon breakfast bowl"
+        "prompt": "Apple and cinnamon breakfast bowl",
+        "flexible": "Breakfast in one pan",
+        "pantry": "Breakfast with {ingredient}",
+        "quick": "Breakfast in 20 minutes",
+        "discover": "A new twist on breakfast"
       },
       "afternoon": {
         "greeting": "Good afternoon",
         "question": "What’s for lunch?",
-        "prompt": "Crispy rice bowl with lime dressing"
+        "prompt": "Crispy rice bowl with lime dressing",
+        "flexible": "Lunch in one pan",
+        "pantry": "Lunch with {ingredient}",
+        "quick": "Lunch in 20 minutes",
+        "discover": "A new twist on lunch"
       },
       "evening": {
         "greeting": "Good evening",
         "question": "What’s for dinner?",
-        "prompt": "Smoky vegetable tacos"
+        "prompt": "Smoky vegetable tacos",
+        "flexible": "Dinner in one pan",
+        "pantry": "Dinner with {ingredient}",
+        "quick": "Dinner in 20 minutes",
+        "discover": "A new twist on dinner"
       },
       "label": "Today’s pick",
       "hint": "A simple place to start",
-      "quick": "Something ready in 20 minutes",
-      "discover": "Take me to the Greek islands"
+      "dietary": "Respect my dietary restrictions",
+      "servings": " for {count}"
     },
     "newChat": "New chat",
     "send": "Send message",
