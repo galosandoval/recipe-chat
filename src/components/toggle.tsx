@@ -25,7 +25,7 @@ export function Toggle({
       id={id}
       pressed={pressed}
       onPressedChange={onPressedChange}
-      className={cn('hover:bg-accent/50', ROW_CLASS_NAME, className)}
+      className={cn('hover:bg-muted/50', ROW_CLASS_NAME, className)}
     >
       <ToggleRow label={label} icon={<StateIcon pressed={pressed} />} />
     </TogglePrimitive>

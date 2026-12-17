@@ -38,7 +38,7 @@ export function ChatSurface({
   allowNewChat?: boolean
 }) {
   return (
-    <ChatSessionProvider>
+    <ChatSessionProvider generalChat={dailyPick}>
       <div className='flex min-h-0 flex-1 flex-col'>
         <div className='min-h-0 flex-1'>
           <ChatTranscript dailyPick={dailyPick} />

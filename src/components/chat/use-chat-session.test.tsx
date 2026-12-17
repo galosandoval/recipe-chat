@@ -195,6 +195,47 @@ beforeEach(() => {
 })
 
 describe('useChatSession', () => {
+  it('sends the general Chat conflict and retains both explanation and alternatives', () => {
+    const { result } = renderHook(() => useChatSession({ generalChat: true }))
+    const content = 'I cannot eat walnuts. Suggest a walnut pesto dinner.'
+    act(() => result.current.sendMessage(content))
+    const options = transport.state.lastOptions as {
+      experimental_prepareRequestBody: (input: {
+        messages: MessageWithRecipes[]
+      }) => unknown
+    }
+    expect(
+      options.experimental_prepareRequestBody({
+        messages: useChatStore.getState().messages
+      })
+    ).toMatchObject({
+      generalChat: true,
+      context: { page: 'recipes' },
+      messages: [{ role: 'user', content }]
+    })
+
+    const explanation =
+      'Walnuts conflict with your restriction. Try seeds instead.'
+    const recipes = [
+      { name: 'Pumpkin seed pesto' },
+      { name: 'Sunflower seed pesto' }
+    ]
+    fireOnFinish({
+      content: explanation,
+      toolInvocations: [
+        {
+          toolName: 'generateRecipeOptions',
+          result: { message: 'Pesto options', recipes }
+        }
+      ]
+    })
+    expect(useChatStore.getState().messages.at(-1)).toMatchObject({
+      role: 'assistant',
+      content: explanation,
+      recipes
+    })
+  })
+
   it('sends a Message and streams a happy turn, persisting via upsert', () => {
     const { result } = renderHook(() => useChatSession())
 

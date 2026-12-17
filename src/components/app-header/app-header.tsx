@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { NavDropdownMenu } from './settings-dropdown-menu'
 import { ArrowBigLeft, PencilIcon } from 'lucide-react'
@@ -11,7 +12,6 @@ import {
 import { cn } from '~/lib/utils'
 import { Button } from '~/components/button'
 import { NavigationButton } from '~/components/navigation-button'
-import { useRecipeSlug } from '~/hooks/use-recipe-slug'
 import { useRecipeEditStore } from '~/app/recipes/[slug]/recipe-edit-store'
 import { useAppRouter } from '~/hooks/use-app-router'
 import { ChatHistoryButton } from './chat-history-button'
@@ -20,76 +20,108 @@ import {
   CHAT_HISTORY_PATH,
   isNavItemCurrent,
   NAV_ITEMS,
-  useNavChromeVisible
+  useNavigationLayout
 } from './nav-shell'
-import { ReactNode } from 'react'
+import { buttonVariants } from '~/components/ui/button'
 
 export const AppHeader = () => {
   const pathname = usePathname()
-  const slug = useRecipeSlug()
-  const hasSidebar = useNavChromeVisible()
+  const layout = useNavigationLayout()
 
-  if (pathname === `/recipes/${slug}`) {
+  if (layout === 'recipe-detail') {
     return <RecipeByIdNavbar />
   }
 
-  if (pathname === '/chat') {
+  const chat = pathname === '/chat'
+  const history = pathname === CHAT_HISTORY_PATH
+  const desktop = layout === 'desktop'
+  if (desktop || chat) {
     return (
-      <header className={cn(floatingColumn, floatingPanel, 'top-(--top-gap)')}>
-        <nav className='grid grid-cols-[auto_1fr_auto] items-center gap-2 px-2 py-1 text-center'>
-          <ChatHeader />
-        </nav>
+      <header
+        className={cn(
+          desktop
+            ? 'bg-card border-foreground/12 mx-auto grid w-[calc(100%-4rem)] max-w-[1100px] grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-[18px] border px-4 py-2 shadow-sm'
+            : floatingColumn,
+          chat ? [floatingPanel, 'top-(--top-gap)'] : 'my-3'
+        )}
+      >
+        {desktop ? (
+          <DesktopNavigation history={history} />
+        ) : (
+          <div className='grid grid-cols-[auto_1fr_auto] items-center gap-2 px-2 py-1 text-center'>
+            <ChatHeader />
+          </div>
+        )}
       </header>
     )
   }
 
-  const isChatHistory = pathname === CHAT_HISTORY_PATH
-
   return (
-    // At `md+` the sidebar carries the app name, sections, history, and
-    // settings, so the pill header has nothing left to hold — it drops out
-    // rather than floating a lost title across a wide viewport. Only when
-    // there is a sidebar to replace it, though: a signed-out visitor has no
-    // sidebar, so the header stays and keeps the settings menu reachable.
-    // Chat History keeps its back bar at every width, flush and full-width
-    // once there is a sidebar beside it.
-    <header
-      className={cn(
-        'sticky top-0 z-30',
-        hasSidebar && !isChatHistory && 'x:hidden'
-      )}
-    >
-      <div className='w-full'>
-        <div className='mx-auto flex w-full max-w-2xl justify-center sm:pt-3 md:max-w-none'>
-          <HeaderNav>
-            {isChatHistory ? <ChatHistoryHeader /> : <ChatHeader />}
-          </HeaderNav>
-        </div>
+    <header className='mx-auto w-full max-w-2xl sm:pt-3'>
+      <div
+        className={cn(
+          'glass-element from-background to-background/30 text-foreground sm:border-muted-foreground/20 grid w-full grid-cols-[auto_1fr_auto] items-center gap-2 border-b bg-gradient-to-b px-4 py-1 text-center [overflow-wrap:anywhere] sm:rounded-md sm:border',
+          layout === 'guest' && 'md:hidden'
+        )}
+      >
+        {history ? <ChatHistoryHeader /> : <ChatHeader />}
       </div>
     </header>
   )
 }
 
-function HeaderNav({ children }: { children: ReactNode }) {
+function DesktopNavigation({ history }: { history: boolean }) {
+  const pathname = usePathname()
+  const t = useTranslations()
+
   return (
-    <nav className='glass-element from-background to-background/30 text-foreground sm:border-muted-foreground/20 grid w-full grid-cols-3 place-items-center items-center rounded-none border-x-0 border-t-0 border-b bg-transparent bg-gradient-to-b px-4 py-1 sm:rounded-md sm:border md:hidden'>
-      {children}
-    </nav>
+    <>
+      <div className='flex items-center gap-2'>
+        {history && <HistoryBackButton />}
+        <h1 className='font-[ChatSerif,serif] text-xl font-semibold [overflow-wrap:anywhere]'>
+          {t.nav.appName}
+        </h1>
+      </div>
+      <nav className='flex gap-1'>
+        {NAV_ITEMS.map(({ value, Icon, label }) => {
+          const current = isNavItemCurrent(pathname, value)
+          return (
+            <Link
+              key={value}
+              href={value}
+              aria-current={current ? 'page' : undefined}
+              className={cn(
+                buttonVariants({ variant: 'ghost', size: 'lg' }),
+                'h-auto min-h-10 px-4 [overflow-wrap:anywhere] whitespace-normal focus-visible:ring-2 focus-visible:ring-offset-2',
+                current && ACTIVE_NAV_ITEM_CLASSES
+              )}
+            >
+              <Icon />
+              {t.nav[label]}
+            </Link>
+          )
+        })}
+      </nav>
+      <div className='flex justify-end gap-2'>
+        <ChatHistoryButton />
+        <NavDropdownMenu />
+      </div>
+    </>
   )
 }
 
 export const BottomNav = () => {
   const pathname = usePathname()
-  const isVisible = useNavChromeVisible()
+  const layout = useNavigationLayout()
 
-  if (!isVisible) {
+  if (layout !== 'compact') {
     return null
   }
 
   return (
     <div
       data-chat-nav={pathname === '/chat' || undefined}
-      className='w-full md:hidden'
+      className='w-full shrink-0'
     >
       <div className='mx-auto flex w-full max-w-2xl justify-center sm:pb-3'>
         <div className='glass-element from-background/30 to-background text-foreground border-muted-foreground/20 w-full border-t bg-gradient-to-t sm:rounded-md sm:border'>
@@ -124,23 +156,30 @@ function ChatHeader() {
  */
 function ChatHistoryHeader() {
   const t = useTranslations()
-  const router = useRouter()
 
   return (
     <>
       <div className='justify-self-start'>
-        <Button
-          variant='ghost'
-          size='icon'
-          aria-label={t.common.back}
-          onClick={() => router.back()}
-        >
-          <ArrowBigLeft />
-        </Button>
+        <HistoryBackButton />
       </div>
       <h1 className='text-base'>{t.chat.history.title}</h1>
       <div />
     </>
+  )
+}
+
+function HistoryBackButton() {
+  const t = useTranslations()
+  const router = useRouter()
+  return (
+    <Button
+      variant='ghost'
+      size='icon'
+      aria-label={t.common.back}
+      onClick={() => router.back()}
+    >
+      <ArrowBigLeft />
+    </Button>
   )
 }
 
@@ -210,9 +249,8 @@ function BottomNavTabs() {
             href={value}
             aria-current={isCurrent ? 'page' : undefined}
             className={cn(
-              'text-card-foreground/75 active:bg-accent hover:bg-accent hover:text-accent-foreground/75 flex h-10 flex-1 items-center justify-center rounded-md px-1 py-1 transition-colors duration-75 active:scale-[99%] [&_svg]:size-5',
-              pathname === '/chat' &&
-                'h-auto min-h-10 min-w-0 [&>span]:min-w-0 [&>span]:flex-wrap [&>span]:justify-center [&>span]:gap-1',
+              'text-card-foreground/75 active:bg-muted hover:bg-muted hover:text-foreground/75 flex flex-1 items-center justify-center rounded-md px-1 py-1 transition-colors duration-75 active:scale-[99%] [&_svg]:size-5',
+              'h-auto min-h-10 min-w-0 [overflow-wrap:anywhere] whitespace-normal [&>span]:min-w-0 [&>span]:flex-wrap [&>span]:justify-center [&>span]:gap-1',
               isCurrent && ACTIVE_NAV_ITEM_CLASSES
             )}
             as={Button}

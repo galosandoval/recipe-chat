@@ -12,8 +12,8 @@ import { RouteTransition } from '~/components/motion/route-transition'
 import { AppFooter } from '~/app/app-footer'
 import { FabStack } from '~/components/fab-stack/fab-stack'
 import { LOCALE_COOKIE_NAME, getLocaleFromCookie } from '~/lib/locale'
+import { NavigationFrame } from '~/components/app-header/navigation-frame'
 import { AppHeader, BottomNav } from '~/components/app-header/app-header'
-import { SidebarNav } from '~/components/app-header/sidebar-nav'
 
 export async function generateMetadata(): Promise<Metadata> {
   const cookieStore = await cookies()
@@ -54,21 +54,16 @@ export default async function RootLayout({
           locale={locale}
         >
           <ErrorBoundary>
-            {/* One column on phones; a sidebar plus a wider reading column at
-                `md+`, where `BottomNav` steps aside for `SidebarNav`. */}
-            <div className='flex h-full w-full'>
-              <SidebarNav />
-              <div className='flex h-full min-w-0 flex-1 flex-col'>
-                <RouteTransition header={<AppHeader />}>
-                  {children}
-                </RouteTransition>
-                <div className='mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl'>
-                  <AppFooter />
-                </div>
-                <BottomNav />
+            <NavigationFrame>
+              <RouteTransition header={<AppHeader />}>
+                {children}
+              </RouteTransition>
+              <div className='mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl'>
+                <AppFooter />
               </div>
-            </div>
-            <FabStack />
+              <BottomNav />
+              <FabStack />
+            </NavigationFrame>
           </ErrorBoundary>
         </Providers>
       </body>

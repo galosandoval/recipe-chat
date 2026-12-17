@@ -396,9 +396,14 @@ test('floating chat keeps the first and last content clear across a send', async
   await input.fill('Pasta with vegetables '.repeat(10))
   await checkLayout(first, last)
   await page.setViewportSize({ width: 1280, height: 720 })
+  await expect(header).toHaveCSS('width', '1100px')
   await checkLayout(first, last)
-  await expect(header).toHaveCSS('width', '640px')
+  await expect(composer).toHaveCSS('width', '640px')
+  expect((await composer.boundingBox())!.x).toBe(320)
   const pick = page.getByRole('button', { name: /Today’s pick/ })
+  const more = page.getByRole('button', { name: 'More ideas' })
+  await checkPickContrast(more)
+  await expect(more).toHaveCSS('transition-duration', '0s')
   await expect(pick).toHaveCSS('padding', '22px')
   await expect(pick).toHaveCSS('border-radius', '18px')
   await expect(pick).toHaveCSS('transition-duration', '0s')
@@ -421,6 +426,7 @@ test('floating chat keeps the first and last content clear across a send', async
   await expect(fresh).toBeVisible()
   await checkLayout(request, reply)
   await page.setViewportSize({ width: 1280, height: 720 })
+  await expect(header).toHaveCSS('width', '1100px')
   await checkLayout(request, reply)
 })
 
@@ -445,6 +451,8 @@ test('floating chat supports Spanish, enlarged text and keyboard focus', async (
   const fresh = page.getByRole('button', { name: 'Nuevo chat' })
   await showWelcome(pick, fresh)
   await checkPickContrast(pick)
+  const more = page.getByRole('button', { name: 'Más ideas' })
+  await checkPickContrast(more)
   await expect(page.getByText(/Alice/)).toBeVisible()
   await page.addStyleTag({ content: 'html { font-size: 200% }' })
   await settings.focus()
@@ -512,6 +520,65 @@ async function checkPickContrast(pick: Locator) {
 test.describe('Daily pick', () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 740 } })
 
+  test('explains a dietary conflict and offers compliant alternatives', async ({
+    page
+  }) => {
+    await page.goto('/chat')
+    await showWelcome(
+      page.getByRole('button', { name: /Today’s pick/ }),
+      page.getByRole('button', { name: 'New chat' })
+    )
+    const input = page.locator('#chat-composer-input')
+    await input.fill('I cannot eat walnuts. Suggest a walnut pesto dinner.')
+    await input.press('Enter')
+    const conversation = page.getByLabel('Conversation', { exact: true })
+    const explanation = conversation.locator(
+      '[data-slot="bubble"][data-align="start"]'
+    )
+    await expect(explanation).toContainText(/walnut/i, { timeout: 45000 })
+    await expect(explanation).toContainText(
+      /avoid|cannot|can't|instead|without|alternative|restrict|conflict|free|skip|substitut/i
+    )
+    await expect(explanation).not.toContainText(/allerg/i)
+    const alternatives = conversation.getByText(/^Main ingredients:/)
+    await expect(alternatives.first()).toBeVisible({ timeout: 45000 })
+    for (const ingredients of await alternatives.allTextContents())
+      expect(ingredients).not.toMatch(/\bwalnuts?\b/i)
+  })
+
+  test('rotates all three ideas without sending or moving focus', async ({
+    page,
+    replies
+  }) => {
+    await page.goto('/chat')
+    const pick = page.getByRole('button', { name: /Today’s pick/ })
+    await showWelcome(pick, page.getByRole('button', { name: 'New chat' }))
+    const ideas = page.locator('[aria-live="polite"] button strong')
+    await expect(ideas).toHaveCount(3)
+    const filters = page
+      .locator('section')
+      .filter({ has: page.getByText('Filters', { exact: true }) })
+      .last()
+    const initialFilters = await filters.innerHTML()
+    const initial = await ideas.allTextContents()
+    const input = page.locator('#chat-composer-input')
+    await input.fill('Save for later')
+    await expect(ideas).toHaveText(initial)
+    const more = page.getByRole('button', { name: 'More ideas' })
+    expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(24)
+    await more.click()
+    await expect(input).toBeFocused()
+    for (const title of initial)
+      await expect(ideas.filter({ hasText: title })).toHaveCount(0)
+    await more.focus()
+    await more.press('Enter')
+    await expect(more).toBeFocused()
+    expect(await filters.innerHTML()).toBe(initialFilters)
+    await expect(more).toHaveCSS('outline-style', 'solid')
+    await expect(input).toHaveValue('Save for later')
+    expect(replies).toHaveLength(0)
+  })
+
   test('updates the meal on an open phone without sending', async ({
     page,
     replies
@@ -554,6 +621,7 @@ test.describe('Daily pick', () => {
         await page.keyboard.press(action)
       }
       await expect.poll(() => replies.length).toBe(1)
+      expect(replies[0].request.generalChat).toBe(true)
       expect(replies[0].request.messages.map((m) => m.content)).toEqual([
         prompt
       ])

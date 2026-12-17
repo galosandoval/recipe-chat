@@ -12,21 +12,13 @@ import {
   chatScopeToSearchParams
 } from '~/schemas/chats-schema'
 import { CHAT_HISTORY_PATH } from './nav-shell'
-import { cn } from '~/lib/utils'
 
 /**
  * Opens Chat History for whatever the user is looking at: the current section's
  * chats everywhere, except on `/chat` — the one screen that isn't a section, so
  * it links to the unscoped list of every context's chats.
- *
- * Rendered in the app header on phones and in the sidebar at `md+`; pass
- * `showLabel` for the sidebar's wider row.
  */
-export function ChatHistoryButton({
-  showLabel = false
-}: {
-  showLabel?: boolean
-}) {
+export function ChatHistoryButton() {
   const t = useTranslations()
   const { data: session } = useSession()
   const pathname = usePathname()
@@ -45,12 +37,10 @@ export function ChatHistoryButton({
       href={href}
       as={Button}
       variant='ghost'
-      size={showLabel ? 'default' : 'icon'}
+      size='icon'
       aria-label={t.chat.history.title}
-      className={cn(showLabel && 'w-full justify-start gap-3')}
     >
       <HistoryIcon />
-      {showLabel && <span>{t.chat.history.title}</span>}
     </NavigationButton>
   )
 }

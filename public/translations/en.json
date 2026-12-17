@@ -234,7 +234,13 @@
         "flexible": "Breakfast in one pan",
         "pantry": "Breakfast with {ingredient}",
         "quick": "Breakfast in 20 minutes",
-        "discover": "A new twist on breakfast"
+        "discover": "A new twist on breakfast",
+        "comfort": "Comfort food for breakfast",
+        "ahead": "Make-ahead breakfast",
+        "texture": "Breakfast with a surprising texture",
+        "seasonal": "A seasonal breakfast",
+        "simple": "Five-ingredient breakfast",
+        "spices": "Breakfast with a new spice blend"
       },
       "afternoon": {
         "greeting": "Good afternoon",
@@ -243,7 +249,13 @@
         "flexible": "Lunch in one pan",
         "pantry": "Lunch with {ingredient}",
         "quick": "Lunch in 20 minutes",
-        "discover": "A new twist on lunch"
+        "discover": "A new twist on lunch",
+        "comfort": "Comfort food for lunch",
+        "ahead": "Make-ahead lunch",
+        "texture": "Lunch with a surprising texture",
+        "seasonal": "A seasonal lunch",
+        "simple": "Five-ingredient lunch",
+        "spices": "Lunch with a new spice blend"
       },
       "evening": {
         "greeting": "Good evening",
@@ -252,8 +264,18 @@
         "flexible": "Dinner in one pan",
         "pantry": "Dinner with {ingredient}",
         "quick": "Dinner in 20 minutes",
-        "discover": "A new twist on dinner"
+        "discover": "A new twist on dinner",
+        "comfort": "Comfort food for dinner",
+        "ahead": "Make-ahead dinner",
+        "texture": "Dinner with a surprising texture",
+        "seasonal": "A seasonal dinner",
+        "simple": "Five-ingredient dinner",
+        "spices": "Dinner with a new spice blend"
       },
+      "more": "More ideas",
+      "withIngredient": " with {ingredient}",
+      "usePantry": "Use suitable pantry ingredients",
+      "filters": "Follow my filters",
       "label": "Today’s pick",
       "hint": "A simple place to start",
       "dietary": "Respect my dietary restrictions",

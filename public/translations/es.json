@@ -235,7 +235,13 @@
         "flexible": "Desayuno en una sartén",
         "pantry": "Desayuno con {ingredient}",
         "quick": "Desayuno en 20 minutos",
-        "discover": "Desayuno con un toque diferente"
+        "discover": "Desayuno con un toque diferente",
+        "comfort": "Desayuno casero",
+        "ahead": "Desayuno para preparar con antelación",
+        "texture": "Desayuno con una textura sorprendente",
+        "seasonal": "Desayuno de temporada",
+        "simple": "Desayuno con cinco ingredientes",
+        "spices": "Desayuno con una mezcla de especias nueva"
       },
       "afternoon": {
         "greeting": "Buenas tardes",
@@ -244,7 +250,13 @@
         "flexible": "Almuerzo en una sartén",
         "pantry": "Almuerzo con {ingredient}",
         "quick": "Almuerzo en 20 minutos",
-        "discover": "Almuerzo con un toque diferente"
+        "discover": "Almuerzo con un toque diferente",
+        "comfort": "Almuerzo casero",
+        "ahead": "Almuerzo para preparar con antelación",
+        "texture": "Almuerzo con una textura sorprendente",
+        "seasonal": "Almuerzo de temporada",
+        "simple": "Almuerzo con cinco ingredientes",
+        "spices": "Almuerzo con una mezcla de especias nueva"
       },
       "evening": {
         "greeting": "Buenas noches",
@@ -253,8 +265,18 @@
         "flexible": "Cena en una sartén",
         "pantry": "Cena con {ingredient}",
         "quick": "Cena en 20 minutos",
-        "discover": "Cena con un toque diferente"
+        "discover": "Cena con un toque diferente",
+        "comfort": "Cena casera",
+        "ahead": "Cena para preparar con antelación",
+        "texture": "Cena con una textura sorprendente",
+        "seasonal": "Cena de temporada",
+        "simple": "Cena con cinco ingredientes",
+        "spices": "Cena con una mezcla de especias nueva"
       },
+      "more": "Más ideas",
+      "withIngredient": " con {ingredient}",
+      "usePantry": "Usa ingredientes compatibles de mi despensa",
+      "filters": "Sigue mis filtros",
       "label": "La elección de hoy",
       "hint": "Una idea sencilla para empezar",
       "dietary": "Respeta mis restricciones alimentarias",

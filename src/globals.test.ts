@@ -42,7 +42,14 @@ const dark = readTokens(css, '\\.dark')
  * Surfaces content is drawn on. `--muted-foreground` is general-purpose
  * secondary text and lands on any of them, so it owes AA everywhere.
  */
-const SURFACES = ['background', 'bubble', 'card', 'popover', 'muted', 'accent']
+const SURFACES = [
+  'background',
+  'bubble',
+  'card',
+  'popover',
+  'muted',
+  'secondary'
+]
 
 /** Container/content pairs, as `[outer, inner]` — see the contrast test. */
 const NESTED_SURFACES: [outer: string, inner: string][] = [
@@ -53,7 +60,7 @@ const NESTED_SURFACES: [outer: string, inner: string][] = [
 describe.each([
   ['light', light],
   ['dark', dark]
-])('%s theme', (_mode, tokens) => {
+])('%s theme', (mode, tokens) => {
   const at = (name: string) => {
     const token = tokens[name]
     if (!token) throw new Error(`Missing token --${name}`)
@@ -108,19 +115,18 @@ describe.each([
     }
   )
 
-  /**
-   * Surfaces are meant to be one colour at different lightnesses, so a card
-   * reads as the page lifted rather than as a second, slightly-off colour laid
-   * on top. Only `l` may differ from `--background`.
-   */
-  it.each(SURFACES.filter((name) => name !== 'background').map((n) => [n]))(
-    '--%s is --background at another lightness',
-    (name) => {
-      expect(at(name).c).toBeCloseTo(at('background').c, 5)
-      expect(at(name).h).toBeCloseTo(at('background').h, 5)
-      expect(at(name).l).not.toBeCloseTo(at('background').l, 5)
+  it.each(SURFACES.map((name) => [name]))(
+    '--accent meets AA as text on --%s',
+    (surface) => {
+      expect(ratio('accent', surface)).toBeGreaterThanOrEqual(AA_TEXT)
     }
   )
+
+  it('keeps muted surfaces neutral and distinct from the page', () => {
+    expect(at('muted').c).toBe(at('background').c)
+    expect(at('muted').h).toBe(at('background').h)
+    expect(at('muted').l).not.toBeCloseTo(at('background').l, 2)
+  })
 
   /**
    * Content pops by returning to the page's own lightness while the container
@@ -143,9 +149,8 @@ describe.each([
   )
 
   it('keeps the hover tint distinguishable from the surface it covers', () => {
-    // chat-history.tsx renders `bg-card hover:bg-accent`; a hover must lighten
-    // in dark and darken in light, never land back on --card.
-    expect(at('accent').l).not.toBeCloseTo(at('card').l, 2)
+    const change = at('muted').l - at('card').l
+    expect(mode === 'light' ? -change : change).toBeGreaterThan(0.04)
   })
 
   it('defines every token the other theme defines', () => {

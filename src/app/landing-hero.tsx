@@ -80,7 +80,7 @@ function ComposerMock({ prompts }: { prompts: string[] }) {
   return (
     <div
       aria-hidden='true'
-      className='bg-accent/55 glass-element flex w-full items-center gap-1.5 rounded-lg p-3'
+      className='bg-secondary/55 glass-element flex w-full items-center gap-1.5 rounded-lg p-3'
     >
       <div className='border-input flex h-9 flex-1 items-center rounded-md border bg-transparent px-3'>
         <CyclingPrompt prompts={prompts} />

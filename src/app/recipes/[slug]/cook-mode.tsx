@@ -342,7 +342,7 @@ function StepTimerButton({ timer }: { timer: StepTimer }) {
   }
 
   return (
-    <div className='bg-accent flex items-center justify-center gap-2 rounded-md p-4 text-3xl font-bold tabular-nums'>
+    <div className='bg-secondary flex items-center justify-center gap-2 rounded-md p-4 text-3xl font-bold tabular-nums'>
       <TimerIcon className='size-6' />
       {formatCountdown(remaining)}
     </div>

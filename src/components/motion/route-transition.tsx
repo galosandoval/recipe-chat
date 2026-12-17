@@ -48,9 +48,7 @@ export function RouteTransition({
   if (pathname === '/chat') return children
 
   const pinnedHeader = (
-    <div className='sticky top-0 z-30 mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl'>
-      {header}
-    </div>
+    <div className='sticky top-0 z-30 mx-auto w-full shrink-0'>{header}</div>
   )
 
   return (
