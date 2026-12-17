@@ -33,7 +33,11 @@ export const buildSystemPrompt = ({
     : false
 
   let contextBlock = ''
-  if (context?.page === 'recipe-detail') {
+  if (context?.page === 'recipes') {
+    contextBlock = `Dietary restrictions stated in messages, the profile or dietary filters take priority over requests, other filters, preferences and pantry ingredients. Never infer allergies from preferences or restrictions.
+If a request conflicts, briefly explain the conflict in plain text and offer only compliant alternatives through the recipe tools. Never relax a restriction to resolve ambiguity.
+Only claim pantry matches or counts verified against the supplied pantry. Treat missing ingredients as extras.`
+  } else if (context?.page === 'recipe-detail') {
     const r = context.recipe
     const parts = [
       `The user is viewing a specific recipe: "${r.name}" (id: ${r.id}).`

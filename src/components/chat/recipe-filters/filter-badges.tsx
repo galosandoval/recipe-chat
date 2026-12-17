@@ -1,8 +1,8 @@
 'use client'
 
-import type { Filter } from '~/generated/prisma/client'
+import { labelInitialFilters } from './label-initial-filters'
 import { toast } from '~/components/toast'
-import { useTranslations, type Translations } from '~/hooks/use-translations'
+import { useTranslations } from '~/hooks/use-translations'
 import { useUserId } from '~/hooks/use-user-id'
 import { api } from '~/trpc/react'
 import { FilterBadge } from './filter-badge'
@@ -110,20 +110,4 @@ function useActivateFilter() {
   })
 
   return { mutate, variables }
-}
-
-/**
- * Replaces a stock filter's slug name (e.g. `under-30-minutes`) with its
- * localized label, leaving user-created filter names untouched.
- */
-function labelInitialFilters(filters: Filter[], t: Translations) {
-  return filters.map((f) => {
-    let label = f.name
-    if (f.name in t.filters.initial) {
-      label = t.filters.initial[
-        f.name as keyof typeof t.filters.initial
-      ] as string
-    }
-    return { ...f, name: label }
-  })
 }

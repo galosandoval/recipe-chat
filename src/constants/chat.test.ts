@@ -8,6 +8,26 @@ const baseArgs = {
 }
 
 describe('buildSystemPrompt', () => {
+  it('prioritizes restrictions over conflicting requests and Pantry items in recipes Chat', () => {
+    const prompt = buildSystemPrompt({
+      ...baseArgs,
+      context: { page: 'recipes' },
+      filters: ['steak'],
+      pantrySummary: ['beef'],
+      tasteProfile: {
+        dietaryRestrictions: ['vegan'],
+        cookingSkill: 'beginner',
+        cuisinePreferences: ['Thai'],
+        healthGoals: ['protein'],
+        householdSize: 3
+      }
+    })
+    expect(prompt).toContain('vegan')
+    expect(prompt).toMatch(/explain the conflict/i)
+    expect(prompt).toMatch(/only compliant alternatives/i)
+    expect(prompt).toMatch(/never infer allergies/i)
+  })
+
   it('never emits near-duplicate dedup/variation steering, even given similar saved recipes', () => {
     // Mirrors how route.ts used to feed RAG matches in. The steering block that
     // hijacked the Generate→expand flow must no longer be produced.

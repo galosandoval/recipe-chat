@@ -1,3 +1,5 @@
+import { labelInitialFilters } from './recipe-filters/label-initial-filters'
+import { dailySuggestions } from './daily-suggestions'
 import { Button as PromptButton } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
 import {
@@ -383,7 +385,8 @@ function useMealPeriod() {
 }
 
 function useDailySuggestions(userId: string) {
-  const copy = useTranslations().chat.dailyPick
+  const t = useTranslations()
+  const copy = t.chat.dailyPick
   const period = useMealPeriod()
   const meal = copy[period]
   const { data: profile } = api.tasteProfile.get.useQuery()
@@ -392,30 +395,22 @@ function useDailySuggestions(userId: string) {
   const ids = useChatStore((s) => s.chatFilterIds)
   const pantryEnabled = useChatStore((s) => s.usePantry)
   const active = selectChatFilters(filters ?? [], ids)
-  const restricted = profile?.dietaryRestrictions.some((r) => r !== 'none')
-  const ingredient =
-    pantryEnabled &&
-    pantry?.ingredients.find((i) => i.itemName?.trim())?.itemName
-  const constraints = [
-    restricted && copy.dietary,
-    ...active.map((filter) => filter.name)
-  ].filter(Boolean)
-  const servings = profile
-    ? copy.servings.replace('{count}', String(profile.householdSize))
-    : ''
-  const suffix = constraints.length ? ' · ' + constraints.join(', ') : ''
-  const customize = (title: string) => title + servings + suffix
-  let pick = meal.prompt
-  if (constraints.length) pick = meal.flexible
-  if (ingredient && !constraints.length)
-    pick = meal.pantry.replace('{ingredient}', () => ingredient)
+  const [rotation, setRotation] = useState(0)
   return {
     period,
     meal,
     copy,
-    pick: customize(pick),
-    quick: customize(meal.quick),
-    discover: customize(meal.discover)
+    rotate: () => setRotation((value) => value + 1),
+    ...dailySuggestions({
+      copy,
+      period,
+      rotation,
+      profile,
+      filters: labelInitialFilters(active, t).map((filter) => filter.name),
+      ingredients: pantryEnabled
+        ? (pantry?.ingredients.map((i) => i.itemName) ?? [])
+        : []
+    })
   }
 }
 
@@ -426,7 +421,7 @@ function DailyPick({
   firstName?: string
   userId: string
 }) {
-  const { period, meal, copy, pick, quick, discover } =
+  const { period, meal, copy, pick, practical, discover, rotate } =
     useDailySuggestions(userId)
   const MealIcon = {
     morning: SunriseIcon,
@@ -445,14 +440,29 @@ function DailyPick({
           {meal.question}
         </h1>
       </div>
-      <Suggestion label={copy.label} title={pick} hint={copy.hint} featured />
-      <div className='grid gap-3 @min-[20rem]:grid-cols-2'>
-        <Suggestion icon={<ClockIcon aria-hidden='true' />} title={quick} />
-        <Suggestion
-          icon={<CompassIcon aria-hidden='true' />}
-          title={discover}
-        />
+      <div aria-live='polite' className='flex flex-col gap-3'>
+        <Suggestion label={copy.label} title={pick} hint={copy.hint} featured />
+        <div className='grid gap-3 @min-[20rem]:grid-cols-2'>
+          <Suggestion
+            icon={<ClockIcon aria-hidden='true' />}
+            title={practical}
+          />
+          <Suggestion
+            icon={<CompassIcon aria-hidden='true' />}
+            title={discover}
+          />
+        </div>
       </div>
+      <Button
+        type='button'
+        size='sm'
+        variant='outline'
+        className='self-center focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none'
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={rotate}
+      >
+        {copy.more}
+      </Button>
     </div>
   )
 }
@@ -488,7 +498,7 @@ function Suggestion({
         {label && <span className='text-sm font-semibold'>{label}</span>}
         <strong
           className={cn(
-            'leading-snug font-semibold underline-offset-4 group-hover:underline group-focus-visible:underline',
+            'leading-snug font-semibold wrap-anywhere underline-offset-4 group-hover:underline group-focus-visible:underline',
             featured
               ? 'font-[family-name:ChatSerif] text-2xl leading-tight'
               : 'text-base'
