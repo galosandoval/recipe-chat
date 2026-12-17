@@ -240,7 +240,7 @@ function AggregatedListItem({
   const editable = !group.unmeasured && group.quantity != null && !!group.unit
 
   return (
-    <div className='hover:bg-accent/50 flex w-full items-center gap-2 rounded-md border p-3'>
+    <div className='hover:bg-muted/50 flex w-full items-center gap-2 rounded-md border p-3'>
       {editable && (
         <QuantityEditor
           value={group.quantity ?? 0}

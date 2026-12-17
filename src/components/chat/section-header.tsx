@@ -19,7 +19,7 @@ export function SectionHeader({
         <div
           className={cn(
             'text-muted-foreground flex items-center justify-center gap-1 pt-2 pb-1',
-            intro && 'floating:text-(--olive)'
+            intro && 'floating:text-accent'
           )}
         >
           {icon}
@@ -28,7 +28,7 @@ export function SectionHeader({
               'text-xs font-medium tracking-wide uppercase',
               intro
                 ? 'floating:font-[ChatSerif,serif] floating:text-[2rem] floating:leading-[1.1] floating:font-semibold floating:tracking-[-0.035em] floating:normal-case floating:text-foreground floating:@min-[640px]:text-[2.5rem]'
-                : 'floating:text-(--olive)'
+                : 'floating:text-accent'
             )}
           >
             {label}

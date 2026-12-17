@@ -11,18 +11,7 @@
 
 .floating-chat,
 [data-chat-nav] {
-  --background: light-dark(oklch(98% 0.005 79), oklch(21% 0.005 79));
-  --foreground: light-dark(oklch(27% 0.011 68), oklch(96% 0.01 79));
-  --muted-foreground: light-dark(oklch(46% 0.017 70), oklch(77% 0.018 70));
-  --card: light-dark(oklch(100% 0 0), oklch(26% 0.007 79));
-  --card-foreground: var(--foreground);
-  --primary: light-dark(oklch(51% 0.146 35), oklch(75% 0.13 37));
-  --primary-foreground: light-dark(white, oklch(19% 0.005 79));
-  --olive: light-dark(oklch(45% 0.06 120), oklch(78% 0.068 120));
-  --bubble: color-mix(in oklch, var(--olive) 14%, var(--background));
-  --bubble-foreground: var(--foreground);
   --text-xs: var(--text-sm);
-  --ring: var(--primary);
   background: var(--background);
   color: var(--foreground);
   font:

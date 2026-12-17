@@ -517,6 +517,32 @@ async function checkPickContrast(pick: Locator) {
 test.describe('Daily pick', () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 740 } })
 
+  test('explains a dietary conflict and offers compliant alternatives', async ({
+    page
+  }) => {
+    await page.goto('/chat')
+    await showWelcome(
+      page.getByRole('button', { name: /Today’s pick/ }),
+      page.getByRole('button', { name: 'New chat' })
+    )
+    const input = page.locator('#chat-composer-input')
+    await input.fill('I cannot eat walnuts. Suggest a walnut pesto dinner.')
+    await input.press('Enter')
+    const conversation = page.getByLabel('Conversation', { exact: true })
+    const explanation = conversation.locator(
+      '[data-slot="bubble"][data-align="start"]'
+    )
+    await expect(explanation).toContainText(/walnut/i, { timeout: 45000 })
+    await expect(explanation).toContainText(
+      /avoid|cannot|can't|instead|without|alternative|restrict|conflict|free|skip|substitut/i
+    )
+    await expect(explanation).not.toContainText(/allerg/i)
+    const alternatives = conversation.getByText(/^Main ingredients:/)
+    await expect(alternatives.first()).toBeVisible({ timeout: 45000 })
+    for (const ingredients of await alternatives.allTextContents())
+      expect(ingredients).not.toMatch(/\bwalnuts?\b/i)
+  })
+
   test('rotates all three ideas without sending or moving focus', async ({
     page,
     replies
@@ -592,6 +618,7 @@ test.describe('Daily pick', () => {
         await page.keyboard.press(action)
       }
       await expect.poll(() => replies.length).toBe(1)
+      expect(replies[0].request.generalChat).toBe(true)
       expect(replies[0].request.messages.map((m) => m.content)).toEqual([
         prompt
       ])

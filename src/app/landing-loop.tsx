@@ -112,7 +112,7 @@ function PantryCard() {
 
 /**
  * A Grocery List row that checks itself off on cue: it renders unchecked, then
- * the checked row's accent fill and its {@link CircleCheckIcon} arrive together
+ * the checked row's secondary fill and its {@link CircleCheckIcon} arrive together
  * on top of it — the row going from unticked to ticked with no state to flip.
  * Both halves are {@link Reveal}s, so a visitor who asked for less motion simply
  * finds the row already checked.
@@ -131,7 +131,7 @@ function TickingRow({
       <Reveal
         trigger='parent'
         delay={delay}
-        className='bg-accent absolute inset-0'
+        className='bg-secondary absolute inset-0'
       />
       <DecorativeToggle
         pressed={false}

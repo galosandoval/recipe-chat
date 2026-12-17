@@ -28,13 +28,7 @@ export const NAV_ITEMS = [
 }>
 
 /**
- * The current-section plate, shared by the bottom bar and the sidebar.
- *
- * A solid primary plate, not a tint: `bg-card` differs from `--background` by
- * 0.005 lightness, and even `bg-accent` lands within a hair of the bar it sits
- * on — and matches the hover state, so a hovered tab read as the current one.
- * Primary clears the background by 5:1 in light and 9:1 in dark, and hover
- * keeps the plate instead of washing it back to accent.
+ * Keep the current section primary so it stays distinct from muted hover states.
  */
 export const ACTIVE_NAV_ITEM_CLASSES =
   'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground font-semibold'

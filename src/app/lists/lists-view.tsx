@@ -65,8 +65,8 @@ export function ListsView() {
                 className={cn(
                   'flex flex-1 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors duration-75 active:scale-[99%] [&_svg]:size-4',
                   isActive
-                    ? 'bg-accent text-accent-foreground/75 border-transparent'
-                    : 'text-card-foreground/75 hover:bg-accent hover:text-accent-foreground/75 border-muted-foreground/20'
+                    ? 'bg-secondary text-secondary-foreground/75 border-transparent'
+                    : 'text-card-foreground/75 hover:bg-muted hover:text-foreground/75 border-muted-foreground/20'
                 )}
               >
                 {tab.icon}

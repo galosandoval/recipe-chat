@@ -3,12 +3,14 @@ import type { ChatContext } from '~/schemas/chats-schema'
 export const buildSystemPrompt = ({
   filters,
   savedRecipes,
+  generalChat,
   pantrySummary = [],
   context,
   tasteProfile
 }: {
   filters: string[]
   savedRecipes: string[]
+  generalChat?: boolean
   pantrySummary?: string[]
   context?: ChatContext
   tasteProfile?: {
@@ -33,7 +35,7 @@ export const buildSystemPrompt = ({
     : false
 
   let contextBlock = ''
-  if (context?.page === 'recipes') {
+  if (generalChat && context?.page === 'recipes') {
     contextBlock = `Dietary restrictions stated in messages, the profile or dietary filters take priority over requests, other filters, preferences and pantry ingredients. Never infer allergies from preferences or restrictions.
 If a request conflicts, briefly explain the conflict in plain text and offer only compliant alternatives through the recipe tools. Never relax a restriction to resolve ambiguity.
 Only claim pantry matches or counts verified against the supplied pantry. Treat missing ingredients as extras.`

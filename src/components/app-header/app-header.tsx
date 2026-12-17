@@ -210,7 +210,7 @@ function BottomNavTabs() {
             href={value}
             aria-current={isCurrent ? 'page' : undefined}
             className={cn(
-              'text-card-foreground/75 active:bg-accent hover:bg-accent hover:text-accent-foreground/75 flex h-10 flex-1 items-center justify-center rounded-md px-1 py-1 transition-colors duration-75 active:scale-[99%] [&_svg]:size-5',
+              'text-card-foreground/75 active:bg-muted hover:bg-muted hover:text-foreground/75 flex h-10 flex-1 items-center justify-center rounded-md px-1 py-1 transition-colors duration-75 active:scale-[99%] [&_svg]:size-5',
               pathname === '/chat' &&
                 'h-auto min-h-10 min-w-0 [&>span]:min-w-0 [&>span]:flex-wrap [&>span]:justify-center [&>span]:gap-1',
               isCurrent && ACTIVE_NAV_ITEM_CLASSES

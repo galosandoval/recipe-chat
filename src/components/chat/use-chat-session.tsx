@@ -74,6 +74,11 @@ export type ChatSession = {
   sendEdit: (content: string) => Promise<void>
 }
 
+type ChatSessionOptions = {
+  fetch?: typeof globalThis.fetch
+  generalChat?: boolean
+}
+
 /**
  * The deep Chat session: owns one Chat turn end to end — transport wiring,
  * streaming reconciliation, Recipe Option expansion and its failure rollback,
@@ -83,9 +88,7 @@ export type ChatSession = {
  * @param options.fetch - Injectable transport. Production omits it (real ai-sdk
  * fetch); tests substitute a fake to drive a whole turn without the network.
  */
-export function useChatSession(options?: {
-  fetch?: typeof globalThis.fetch
-}): ChatSession {
+export function useChatSession(options?: ChatSessionOptions): ChatSession {
   const t = useTranslations()
   useFiltersByUserId()
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -551,7 +554,7 @@ function useFinishTurn({ persistGenerated, persistUpsert }: ChatPersistence) {
 
 function useChatTransport(
   storage: ChatPersistence,
-  options?: { fetch?: typeof globalThis.fetch }
+  options?: ChatSessionOptions
 ) {
   const mounted = useRef(true)
   const stoppedPromptId = useRef<string | null>(null)
@@ -616,6 +619,7 @@ function useChatTransport(
           .filter((m) => m.content.length > 0)
           .map((m) => ({ content: m.content, role: m.role, id: m.id })),
         filters: activeFilterNames,
+        generalChat: options?.generalChat,
         userId: userId || undefined,
         context,
         usePantry,
@@ -851,12 +855,9 @@ const ChatSessionContext = createContext<ChatSession | null>(null)
  */
 export function ChatSessionProvider({
   children,
-  fetch
-}: {
-  children: ReactNode
-  fetch?: typeof globalThis.fetch
-}) {
-  const session = useChatSession({ fetch })
+  ...options
+}: ChatSessionOptions & { children: ReactNode }) {
+  const session = useChatSession(options)
   return (
     <ChatSessionContext.Provider value={session}>
       {children}

@@ -11,6 +11,7 @@ describe('buildSystemPrompt', () => {
   it('prioritizes restrictions over conflicting requests and Pantry items in recipes Chat', () => {
     const prompt = buildSystemPrompt({
       ...baseArgs,
+      generalChat: true,
       context: { page: 'recipes' },
       filters: ['steak'],
       pantrySummary: ['beef'],
@@ -26,6 +27,20 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toMatch(/explain the conflict/i)
     expect(prompt).toMatch(/only compliant alternatives/i)
     expect(prompt).toMatch(/never infer allergies/i)
+  })
+
+  it('keeps conflict guidance out of the drawer and other contexts', () => {
+    const drawer = buildSystemPrompt({
+      ...baseArgs,
+      context: { page: 'recipes' }
+    })
+    const pantry = buildSystemPrompt({
+      ...baseArgs,
+      generalChat: true,
+      context: { page: 'pantry' }
+    })
+    expect(drawer).not.toContain('explain the conflict')
+    expect(pantry).not.toContain('explain the conflict')
   })
 
   it('never emits near-duplicate dedup/variation steering, even given similar saved recipes', () => {

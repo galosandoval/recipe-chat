@@ -38,6 +38,7 @@ export async function POST(req: Request) {
 
   const system = buildSystemPrompt({
     filters,
+    generalChat: !!userId && input.generalChat,
     savedRecipes: recipesNames,
     pantrySummary,
     context,

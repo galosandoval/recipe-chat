@@ -88,7 +88,7 @@ export function ChatMessage({
       <MessageAvatar
         aria-hidden='true'
         className={cn(
-          'bg-accent size-8 self-start [&>svg]:size-5',
+          'bg-secondary size-8 self-start [&>svg]:size-5',
           isUserMessage && 'bg-primary/20'
         )}
       >
@@ -244,7 +244,7 @@ function MarkdownMessage({ content }: { content: string }) {
   return (
     <div
       className={cn(
-        'prose prose-sm floating:text-base floating:[&_h2]:text-(--olive) max-w-none',
+        'prose prose-sm floating:text-base floating:[&_h2]:text-accent max-w-none',
         // Bubbles are tight - collapse the plugin's generous block spacing.
         'prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5',
         'prose-headings:mt-3 prose-headings:mb-1',

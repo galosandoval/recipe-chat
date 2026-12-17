@@ -77,7 +77,7 @@ function ChatHistoryCard({
     <button
       type='button'
       onClick={onClick}
-      className='bg-card text-card-foreground hover:bg-accent active:bg-accent flex w-full flex-col gap-2 rounded-md border p-3 text-left shadow transition-colors'
+      className='bg-card text-card-foreground hover:bg-muted active:bg-muted flex w-full flex-col gap-2 rounded-md border p-3 text-left shadow transition-colors'
     >
       <p className='line-clamp-2 text-sm font-medium'>{title}</p>
 
