@@ -4,6 +4,7 @@
 /*
   ---break---
 */
+@custom-variant floating (&:is(.floating-chat *));
 @custom-variant dark (&:is(.dark *));
 /*
   This prevents zooming in on Safari when focusing on input fields for mobile.

@@ -45,7 +45,8 @@ export function RouteTransition({
 }) {
   const pathname = usePathname()
   const isLanding = pathname === '/'
-  const hasFullWidthScroller = isLanding || pathname === '/chat'
+  if (pathname === '/chat') return children
+
   const pinnedHeader = (
     <div className='sticky top-0 z-30 mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl'>
       {header}
@@ -59,7 +60,7 @@ export function RouteTransition({
         key={pathname}
         className={cn(
           'mx-auto flex min-h-0 w-full flex-1 flex-col',
-          !hasFullWidthScroller && 'max-w-2xl md:max-w-3xl'
+          !isLanding && 'max-w-2xl md:max-w-3xl'
         )}
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}

@@ -4,6 +4,10 @@ import { usePathname, useRouter } from 'next/navigation'
 import { NavDropdownMenu } from './settings-dropdown-menu'
 import { ArrowBigLeft, PencilIcon } from 'lucide-react'
 import { useTranslations } from '~/hooks/use-translations'
+import {
+  floatingColumn,
+  floatingPanel
+} from '~/components/chat/floating-layout'
 import { cn } from '~/lib/utils'
 import { Button } from '~/components/button'
 import { NavigationButton } from '~/components/navigation-button'
@@ -27,6 +31,16 @@ export const AppHeader = () => {
 
   if (pathname === `/recipes/${slug}`) {
     return <RecipeByIdNavbar />
+  }
+
+  if (pathname === '/chat') {
+    return (
+      <header className={cn(floatingColumn, floatingPanel, 'top-(--top-gap)')}>
+        <nav className='grid grid-cols-[auto_1fr_auto] items-center gap-2 px-2 py-1 text-center'>
+          <ChatHeader />
+        </nav>
+      </header>
+    )
   }
 
   const isChatHistory = pathname === CHAT_HISTORY_PATH
@@ -65,6 +79,7 @@ function HeaderNav({ children }: { children: ReactNode }) {
 }
 
 export const BottomNav = () => {
+  const pathname = usePathname()
   const isVisible = useNavChromeVisible()
 
   if (!isVisible) {
@@ -72,7 +87,10 @@ export const BottomNav = () => {
   }
 
   return (
-    <div className='w-full md:hidden'>
+    <div
+      data-chat-nav={pathname === '/chat' || undefined}
+      className='w-full md:hidden'
+    >
       <div className='mx-auto flex w-full max-w-2xl justify-center sm:pb-3'>
         <div className='glass-element from-background/30 to-background text-foreground border-muted-foreground/20 w-full border-t bg-gradient-to-t sm:rounded-md sm:border'>
           <BottomNavTabs />
@@ -90,7 +108,9 @@ function ChatHeader() {
       <div className='justify-self-start'>
         <NavDropdownMenu />
       </div>
-      <h1 className='text-base'>{t.nav.appName}</h1>
+      <h1 className='floating:font-[ChatSerif,serif] floating:text-xl floating:leading-normal floating:font-semibold text-base'>
+        {t.nav.appName}
+      </h1>
       <div className='justify-self-end'>
         <ChatHistoryButton />
       </div>
@@ -191,6 +211,8 @@ function BottomNavTabs() {
             aria-current={isCurrent ? 'page' : undefined}
             className={cn(
               'text-card-foreground/75 active:bg-accent hover:bg-accent hover:text-accent-foreground/75 flex h-10 flex-1 items-center justify-center rounded-md px-1 py-1 transition-colors duration-75 active:scale-[99%] [&_svg]:size-5',
+              pathname === '/chat' &&
+                'h-auto min-h-10 min-w-0 [&>span]:min-w-0 [&>span]:flex-wrap [&>span]:justify-center [&>span]:gap-1',
               isCurrent && ACTIVE_NAV_ITEM_CLASSES
             )}
             as={Button}

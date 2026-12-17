@@ -32,9 +32,10 @@ export const authConfig = {
       if (token.id) {
         const dbUser = await prisma.user.findUnique({
           where: { id: token.id as string },
-          select: { subscriptionTier: true }
+          select: { subscriptionTier: true, firstName: true }
         })
         if (dbUser) {
+          token.name = dbUser.firstName
           token.subscriptionTier = dbUser.subscriptionTier
         }
       }

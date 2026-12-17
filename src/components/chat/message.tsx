@@ -105,7 +105,9 @@ export function ChatMessage({
                 : '*:data-[slot=bubble-content]:bg-bubble *:data-[slot=bubble-content]:text-bubble-foreground max-w-full'
             }
           >
-            <BubbleContent className={edit?.isOpen ? 'w-full' : undefined}>
+            <BubbleContent
+              className={cn('floating:text-base', edit?.isOpen && 'w-full')}
+            >
               <MessageBubbleContent
                 content={content}
                 isUserMessage={isUserMessage}
@@ -242,7 +244,7 @@ function MarkdownMessage({ content }: { content: string }) {
   return (
     <div
       className={cn(
-        'prose prose-sm max-w-none',
+        'prose prose-sm floating:text-base floating:[&_h2]:text-(--olive) max-w-none',
         // Bubbles are tight - collapse the plugin's generous block spacing.
         'prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5',
         'prose-headings:mt-3 prose-headings:mb-1',

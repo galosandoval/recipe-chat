@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type Page, type Locator } from '@playwright/test'
 import { once } from 'node:events'
 import { json } from 'node:stream/consumers'
 import { createServer, type ServerResponse } from 'node:http'
@@ -348,4 +348,241 @@ test('refreshes an unseen reply and keeps the edit draft for retry', async ({
   sendText(replies[0], 'Retry succeeded', true)
   await expect(page.getByText('Retry succeeded')).toBeVisible()
   await expect(page.getByText('Reply from another tab')).toHaveCount(0)
+})
+
+test('floating chat keeps the first and last content clear across a send', async ({
+  page,
+  replies
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
+  await page.goto('/chat')
+  const input = page.getByPlaceholder(/Ask about a recipe|Follow up/i)
+  await expect(input).toBeVisible()
+  const fresh = page.getByRole('button', { name: /new chat/i })
+  if (await fresh.isVisible()) await fresh.click()
+  await checkPickContrast(page.getByRole('button', { name: /Today’s pick/ }))
+  const viewport = page.getByLabel('Conversation', { exact: true })
+  const header = page.getByRole('banner')
+  const first = viewport.getByRole('heading').first()
+  await expect(first).toBeVisible()
+
+  const composer = page.locator('[data-chat-composer]')
+  async function checkLayout(start: Locator, end: Locator) {
+    await expect(header).toBeVisible()
+    const bounds = await viewport.boundingBox()
+    expect(bounds?.y).toBe(0)
+    expect(
+      await viewport.evaluate((el) => el.scrollWidth - el.clientWidth)
+    ).toBe(0)
+    expect(bounds!.x + bounds!.width).toBe(page.viewportSize()!.width)
+    await viewport.evaluate((el) => el.scrollTo(0, 0))
+    await expect
+      .poll(async () => {
+        const top = await header.boundingBox()
+        return (await start.boundingBox())!.y - top!.y - top!.height
+      })
+      .toBeGreaterThanOrEqual(0)
+    await viewport.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await expect
+      .poll(async () => {
+        const last = await end.boundingBox()
+        return (await composer.boundingBox())!.y - last!.y - last!.height
+      })
+      .toBeGreaterThanOrEqual(0)
+  }
+
+  const last = viewport.getByRole('button').last()
+  await input.fill('Pasta with vegetables '.repeat(10))
+  await checkLayout(first, last)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await checkLayout(first, last)
+  await expect(header).toHaveCSS('width', '640px')
+  const pick = page.getByRole('button', { name: /Today’s pick/ })
+  await expect(pick).toHaveCSS('padding', '22px')
+  await expect(pick).toHaveCSS('border-radius', '18px')
+  await expect(pick).toHaveCSS('transition-duration', '0s')
+  const surface = await pick.evaluate(
+    (el) => getComputedStyle(el).backgroundColor
+  )
+  await pick.hover({ position: { x: 11, y: 20 } })
+  await expect(pick).not.toHaveCSS('background-color', surface)
+  await expect(pick.locator('strong')).toHaveCSS(
+    'text-decoration-line',
+    'underline'
+  )
+  await page.setViewportSize({ width: 320, height: 540 })
+  await input.press('Enter')
+  await expect.poll(() => replies.length).toBe(1)
+  sendText(replies[0], 'Dinner ideas '.repeat(200) + 'Enjoy dinner.', true)
+  const request = viewport.getByText(/^Pasta with vegetables/)
+  const reply = viewport.getByText(/Enjoy dinner\.$/)
+  await expect(reply).toBeVisible()
+  await expect(fresh).toBeVisible()
+  await checkLayout(request, reply)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await checkLayout(request, reply)
+})
+
+test('floating chat supports Spanish, enlarged text and keyboard focus', async ({
+  page,
+  baseURL
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page
+    .context()
+    .addCookies([{ name: 'NEXT_LOCALE', value: 'es', url: baseURL! }])
+  await page.goto('/chat')
+  const header = page.getByRole('banner')
+  const settings = header.getByRole('button', { name: 'Ajustes' })
+  const history = page.getByRole('button', { name: 'Historial de chats' })
+  for (const action of [settings, history]) {
+    await expect(action).toHaveCSS('width', '36px')
+    await expect(action).toHaveCSS('height', '36px')
+  }
+  const pick = page.getByRole('button', { name: /La elección de hoy/ })
+  const fresh = page.getByRole('button', { name: 'Nuevo chat' })
+  await showWelcome(pick, fresh)
+  await checkPickContrast(pick)
+  await expect(page.getByText(/Alice/)).toBeVisible()
+  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  await settings.focus()
+  await page.keyboard.press('Tab')
+  await expect(history).toBeFocused()
+  await expect(history).toHaveCSS('outline-style', 'solid')
+  for (const target of [
+    settings,
+    history,
+    page.getByRole('button', { name: 'Enviar mensaje' })
+  ]) {
+    const rect = await target.boundingBox()
+    expect(rect!.width).toBeGreaterThanOrEqual(24)
+    expect(rect!.height).toBeGreaterThanOrEqual(24)
+    await expect(target).toBeInViewport({ ratio: 1 })
+  }
+  const tabs = page.locator('[data-chat-nav]:visible nav button')
+  await expect(tabs).toHaveCount(3)
+  for (const tab of await tabs.all()) {
+    await expect(tab).toBeInViewport({ ratio: 1 })
+    expect(await tab.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true
+    )
+  }
+  const conversation = page.getByLabel('Conversación', { exact: true })
+  await expect(conversation).toBeVisible()
+  expect(
+    await conversation.evaluate((el) => el.scrollWidth - el.clientWidth)
+  ).toBe(0)
+})
+
+async function showWelcome(pick: Locator, fresh: Locator) {
+  await pick.or(fresh).first().waitFor()
+  if (await fresh.isVisible()) await fresh.click()
+  await expect(pick).toBeVisible()
+}
+
+async function checkPickContrast(pick: Locator) {
+  const ratio = await pick.evaluate((button) => {
+    const context = document.createElement('canvas').getContext('2d')!
+    function luminance(color: string) {
+      context.fillStyle = color
+      context.fillRect(0, 0, 1, 1)
+      const [r, g, b] = Array.from(
+        context.getImageData(0, 0, 1, 1).data,
+        (value) => {
+          const channel = value / 255
+          return channel <= 0.04045
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4
+        }
+      )
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const style = getComputedStyle(button)
+    const background = luminance(style.backgroundColor)
+    const text = luminance(style.color)
+    return (
+      (Math.max(background, text) + 0.05) / (Math.min(background, text) + 0.05)
+    )
+  })
+  expect(ratio).toBeGreaterThanOrEqual(4.5)
+}
+
+test.describe('Daily pick', () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 740 } })
+
+  test('updates the meal on an open phone without sending', async ({
+    page,
+    replies
+  }) => {
+    await page.clock.install({ time: new Date(2026, 0, 1, 10, 55) })
+    await page.goto('/chat')
+    const pick = page.getByRole('button', { name: /Today’s pick/ })
+    await showWelcome(pick, page.getByRole('button', { name: 'New chat' }))
+    await expect(page.getByText(/Good morning/)).toBeVisible()
+    const breakfast = await pick.innerText()
+    await page.clock.fastForward('06:10:00')
+    await expect(page.getByText(/Good evening/)).toBeVisible()
+    await expect(pick).not.toHaveText(breakfast)
+    expect(replies).toHaveLength(0)
+  })
+
+  for (const action of ['padding', 'title', 'tap', 'Enter', 'Space']) {
+    test(`${action} sends just the prompt once and keeps the draft`, async ({
+      page,
+      replies
+    }) => {
+      await page.goto('/chat')
+      const pick = page.getByRole('button', { name: /Today’s pick/ })
+      const fresh = page.getByRole('button', { name: 'New chat' })
+      await showWelcome(pick, fresh)
+      const input = page.locator('#chat-composer-input')
+      await input.fill('Save this for later')
+      const prompt = await pick.locator('strong').innerText()
+      if (action === 'padding') await pick.click({ position: { x: 11, y: 20 } })
+      else if (action === 'title') await pick.getByText(prompt).click()
+      else if (action === 'tap') await pick.tap()
+      else {
+        await page.keyboard.press('Tab')
+        await pick.focus()
+        await expect(pick).toHaveCSS('outline-style', 'solid')
+        await expect(pick.locator('strong')).toHaveCSS(
+          'text-decoration-line',
+          'underline'
+        )
+        await page.keyboard.press(action)
+      }
+      await expect.poll(() => replies.length).toBe(1)
+      expect(replies[0].request.messages.map((m) => m.content)).toEqual([
+        prompt
+      ])
+      await expect(input).toHaveValue('Save this for later')
+    })
+  }
+  test('resumes messages without showing the welcome', async ({ page }) => {
+    await seedChat()
+    await page.addInitScript(() => {
+      new MutationObserver((records) => {
+        for (const record of records)
+          for (const node of record.addedNodes) {
+            if (
+              node instanceof HTMLElement &&
+              [node, ...node.querySelectorAll('button')].some(
+                (el) =>
+                  el.matches('button') &&
+                  el.textContent?.includes('Today’s pick')
+              )
+            )
+              document.documentElement.dataset.sawWelcome = 'yes'
+          }
+      }).observe(document, { childList: true, subtree: true })
+    })
+    await page.goto('/chat')
+    await expect(page.getByText('Earlier dinner request')).toBeAttached()
+    await expect(page.locator('html')).not.toHaveAttribute(
+      'data-saw-welcome',
+      'yes'
+    )
+  })
 })

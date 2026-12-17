@@ -1,0 +1,54 @@
+@font-face {
+  font-family: ChatSans;
+  src: url('./chat/fonts/dm-sans.woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: ChatSerif;
+  src: url('./chat/fonts/fraunces.woff2');
+  font-display: swap;
+}
+
+.floating-chat,
+[data-chat-nav] {
+  --background: light-dark(oklch(98% 0.005 79), oklch(21% 0.005 79));
+  --foreground: light-dark(oklch(27% 0.011 68), oklch(96% 0.01 79));
+  --muted-foreground: light-dark(oklch(46% 0.017 70), oklch(77% 0.018 70));
+  --card: light-dark(oklch(100% 0 0), oklch(26% 0.007 79));
+  --card-foreground: var(--foreground);
+  --primary: light-dark(oklch(51% 0.146 35), oklch(75% 0.13 37));
+  --primary-foreground: light-dark(white, oklch(19% 0.005 79));
+  --olive: light-dark(oklch(45% 0.06 120), oklch(78% 0.068 120));
+  --bubble: color-mix(in oklch, var(--olive) 14%, var(--background));
+  --bubble-foreground: var(--foreground);
+  --text-xs: var(--text-sm);
+  --ring: var(--primary);
+  background: var(--background);
+  color: var(--foreground);
+  font:
+    400 1rem/1.5 ChatSans,
+    sans-serif;
+  overflow-wrap: anywhere;
+
+  & :focus-visible:not([data-slot='input-group-control']) {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+  & button {
+    min-height: min-content;
+    white-space: normal;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & * {
+      transition: none;
+      animation: none;
+    }
+  }
+}
+
+.floating-chat {
+  --top-gap: calc(10px + env(safe-area-inset-top));
+  --bottom-gap: max(10px, env(safe-area-inset-bottom));
+  --start: calc(var(--top-gap) + var(--header-height, 46px) + 16px);
+  --end: calc(var(--bottom-gap) + var(--composer-height, 64px) + 16px);
+}

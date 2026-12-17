@@ -1,5 +1,7 @@
 'use client'
 
+import { cn } from '~/lib/utils'
+import { floatingColumn, floatingPanel } from './floating-layout'
 import { ScreenLoader } from '~/components/loaders/screen'
 import { ChatWelcome } from './chat-welcome'
 import { AssistantMessageLoader } from '~/components/loaders/assistant-message'
@@ -27,9 +29,11 @@ import { GenerateMessageForm } from './generate-message-form'
 import { AnimatePresence } from '~/components/motion/animate-presence'
 
 export function ChatSurface({
+  dailyPick,
   aboveComposer,
   allowNewChat
 }: {
+  dailyPick?: boolean
   aboveComposer?: React.ReactNode
   allowNewChat?: boolean
 }) {
@@ -37,10 +41,17 @@ export function ChatSurface({
     <ChatSessionProvider>
       <div className='flex min-h-0 flex-1 flex-col'>
         <div className='min-h-0 flex-1'>
-          <ChatTranscript />
+          <ChatTranscript dailyPick={dailyPick} />
         </div>
         {aboveComposer}
-        <div className='bg-background z-20 mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl'>
+        <div
+          data-chat-composer
+          className={cn(
+            'bg-background floating:bottom-(--bottom-gap) floating:p-[4px] z-20 mx-auto w-full max-w-2xl shrink-0 md:max-w-3xl',
+            floatingColumn,
+            floatingPanel
+          )}
+        >
           <div className='flex items-center empty:hidden'>
             <div className='min-w-0 flex-1 empty:hidden'>
               <BottomActiveFilters />
@@ -84,14 +95,17 @@ function NewChatButton() {
   )
 }
 
-function ChatTranscript() {
+function ChatTranscript({ dailyPick }: { dailyPick?: boolean }) {
   const t = useTranslations()
   const { messages, chatId } = useChatStore()
-  const isNewChat = !chatId && messages.length === 0
+  const { storedChatEmpty } = useChatSessionContext()
+  const isNewChat =
+    messages.length === 0 && (!chatId || (dailyPick && storedChatEmpty))
+  const loading = !isNewChat && messages.length === 0
 
   return (
     <MessageScrollerProvider
-      key={chatId && !messages.length ? 'loading' : 'conversation'}
+      key={loading ? 'loading' : 'conversation'}
       autoScroll={!isNewChat}
       defaultScrollPosition={isNewChat ? 'start' : 'end'}
       scrollPreviousItemPeek={16}
@@ -99,19 +113,24 @@ function ChatTranscript() {
       <MessageScroller>
         <MessageScrollerViewport
           aria-label={t.chat.conversation}
-          className='touch-pan-y'
+          className='floating:[scrollbar-gutter:stable_both-edges] floating:scroll-pt-(--start) floating:scroll-pb-(--end) touch-pan-y'
         >
-          <MessageScrollerContent className='mx-auto w-full max-w-2xl gap-4 px-3 py-4 md:max-w-3xl'>
+          <MessageScrollerContent
+            className={cn(
+              'floating:px-0 floating:pt-(--start) floating:pb-(--end) mx-auto w-full max-w-2xl gap-4 px-3 py-4 md:max-w-3xl',
+              floatingColumn
+            )}
+          >
             <div className='empty:hidden'>
-              {isNewChat && <ChatWelcome />}
-              {chatId && messages.length === 0 && <ScreenLoader />}
+              {isNewChat && <ChatWelcome dailyPick={dailyPick} />}
+              {loading && <ScreenLoader />}
             </div>
             <Messages data={messages} />
           </MessageScrollerContent>
         </MessageScrollerViewport>
         <MessageScrollerButton
           aria-label={t.chat.scrollToLatest}
-          className='z-10 size-11 rounded-full motion-reduce:transition-none'
+          className='floating:data-[direction=end]:bottom-(--end) z-10 size-11 rounded-full motion-reduce:transition-none'
           behavior='instant'
         >
           <ArrowDownIcon />

@@ -227,6 +227,39 @@
     "conversation": "Conversación",
     "scrollToLatest": "Ir al último mensaje",
     "stopReply": "Detener respuesta",
+    "dailyPick": {
+      "morning": {
+        "greeting": "Buenos días",
+        "question": "¿Qué desayunamos?",
+        "prompt": "Tazón de manzana y canela para desayunar",
+        "flexible": "Desayuno en una sartén",
+        "pantry": "Desayuno con {ingredient}",
+        "quick": "Desayuno en 20 minutos",
+        "discover": "Desayuno con un toque diferente"
+      },
+      "afternoon": {
+        "greeting": "Buenas tardes",
+        "question": "¿Qué comemos?",
+        "prompt": "Arroz crujiente con aderezo de limón",
+        "flexible": "Almuerzo en una sartén",
+        "pantry": "Almuerzo con {ingredient}",
+        "quick": "Almuerzo en 20 minutos",
+        "discover": "Almuerzo con un toque diferente"
+      },
+      "evening": {
+        "greeting": "Buenas noches",
+        "question": "¿Qué cenamos?",
+        "prompt": "Tacos de verduras ahumadas",
+        "flexible": "Cena en una sartén",
+        "pantry": "Cena con {ingredient}",
+        "quick": "Cena en 20 minutos",
+        "discover": "Cena con un toque diferente"
+      },
+      "label": "La elección de hoy",
+      "hint": "Una idea sencilla para empezar",
+      "dietary": "Respeta mis restricciones alimentarias",
+      "servings": " para {count}"
+    },
     "newChat": "Nuevo chat",
     "send": "Enviar mensaje",
     "editMessage": "Editar",
