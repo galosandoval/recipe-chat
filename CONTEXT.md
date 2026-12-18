@@ -4,13 +4,14 @@ An AI recipe assistant: users chat to get recipe ideas, keep the ones they like,
 
 ## Recipes
 
-**Recipe Option**:
-A lightweight recipe proposal surfaced in chat — name, description, and facets only, before it is expanded into full ingredients and steps. The assistant proposes several at once for the user to choose from.
-_Avoid_: suggestion, candidate, draft, idea
-
 **Recipe**:
-A fully expanded dish with ingredients, instructions, and servings. Begins life as a chosen Recipe Option, can be saved into the user's collection, edited, and annotated with notes.
-_Avoid_: meal, dish
+A complete dish with servings, quantified Ingredients and ordered Instructions. Chat returns one by default and up to three per request. A collapsed Recipe already contains the full data. Saving adds it to the personal cookbook.
+
+**Generation**:
+One complete, validated Recipe delivered for a new request, including a variation or cache hit. Partial results and retries of already counted work do not consume another unit.
+
+**Recipe Option** (historical only):
+A lightweight proposal formerly expanded through Generate. V2 migrates incomplete proposals to readable Message text and removes this interaction.
 
 **Facets**:
 The structured classification of a recipe used to power filtering, dedupe, and semantic search — cuisine, course, diet tags, flavor tags, main ingredients, and techniques.
@@ -67,7 +68,7 @@ _Avoid_: preferences, profile, settings
 ## Recipe Cache & Search
 
 **Recipe Vector**:
-The stored semantic representation of a recipe (one per recipe) that enables semantic search and the recipe cache, so most requests are served or cheaply tweaked rather than fully regenerated.
+The stored semantic representation of a recipe (one per recipe) that enables semantic search and the recipe cache, to support reuse and adaptation of compatible Recipes.
 _Avoid_: embedding (the raw value), signature
 
 ## Monetization
