@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Recipe Chat · Prototipo 681</title>
+  <style>
+    @font-face {
+      font-family: DM;
+      src: url(../../src/app/chat/fonts/dm-sans.woff2);
+    }
+    @font-face {
+      font-family: Fraunces;
+      src: url(../../src/app/chat/fonts/fraunces.woff2);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html {
+      scroll-padding: 80px 0 215px;
+    }
+    body {
+      --bg: #faf7ef;
+      --card: #fffdf8;
+      --ink: #28231f;
+      --line: #ddd6c9;
+      --accent: #a43e20;
+      --on: white;
+      --olive: #dce5bf;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        16px/1.45 DM,
+        sans-serif;
+      margin: auto;
+      width: min(100% - 24px, 640px);
+      padding: 78px 0 215px;
+      overflow-wrap: anywhere;
+    }
+    body.dark {
+      color-scheme: dark;
+      --bg: #1b1917;
+      --card: #272421;
+      --ink: #faf5ed;
+      --line: #484139;
+      --accent: #ff966f;
+      --on: #241911;
+      --olive: #b0bc8c;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      color: inherit;
+      min-width: 0;
+    }
+    button,
+    select {
+      cursor: pointer;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--card);
+      font-size: 14px;
+      font-weight: 650;
+      padding: 7px 10px;
+      min-height: 40px;
+    }
+    button:hover {
+      border-color: var(--accent);
+    }
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .primary {
+      background: var(--accent);
+      color: var(--on);
+      border: none;
+      flex: 1;
+    }
+    header,
+    footer,
+    nav {
+      position: fixed;
+      width: inherit;
+      z-index: 1;
+      border-radius: 20px;
+      box-shadow: 0 4px 18px #0002;
+    }
+    header,
+    footer,
+    article,
+    dialog {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 15px;
+      color: inherit;
+    }
+    header,
+    nav,
+    .row,
+    form {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    header {
+      top: 8px;
+      padding: 6px 10px;
+      justify-content: space-between;
+    }
+    strong,
+    h1,
+    h2,
+    h3 {
+      font-family: Fraunces, serif;
+      line-height: 1.12;
+    }
+    strong {
+      font-size: 18px;
+    }
+    footer {
+      bottom: 65px;
+      padding: 10px;
+    }
+    form {
+      flex-wrap: nowrap;
+    }
+    input {
+      background: none;
+      border: none;
+      padding: 8px;
+      flex: 1;
+    }
+    nav {
+      bottom: 10px;
+      background: var(--ink);
+      color: var(--bg);
+      width: max-content;
+      max-width: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px;
+      justify-content: center;
+    }
+    nav button,
+    nav select {
+      border: none;
+      background: transparent;
+    }
+    option {
+      background: var(--ink);
+    }
+    nav button {
+      font-size: 19px;
+      width: 40px;
+    }
+    #prompt,
+    .hero {
+      background: var(--olive);
+      color: #25281b;
+      padding: 12px 16px;
+      border-radius: 18px;
+    }
+    .dark #prompt {
+      background: #393939;
+    }
+    #prompt {
+      background: #e8e8e8;
+      color: var(--ink);
+      width: fit-content;
+      max-width: 85%;
+      margin: 0 0 21px auto;
+      border-bottom-right-radius: 4px;
+    }
+    article {
+      margin: 14px 0;
+    }
+    h2 {
+      font-size: 24px;
+      margin: 8px 0;
+    }
+    h3 {
+      font-size: 20px;
+      margin: 20px 0 10px;
+    }
+    p {
+      margin: 9px 0 14px;
+    }
+    small,
+    .meta,
+    label {
+      font-size: 14px;
+    }
+    .meta {
+      font-weight: 650;
+      margin: 10px 0;
+    }
+    .kicker {
+      font-size: 13px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      font-weight: 750;
+      color: var(--accent);
+    }
+    ul,
+    ol {
+      padding-left: 22px;
+    }
+    li {
+      padding: 5px 0;
+    }
+    li::marker {
+      font-weight: bold;
+      color: var(--accent);
+    }
+    #send {
+      flex: none;
+    }
+    footer input::placeholder {
+      color: var(--ink);
+      opacity: 0.75;
+    }
+    button svg {
+      width: 18px;
+      height: 18px;
+      vertical-align: middle;
+      pointer-events: none;
+    }
+    button svg:not(:last-child) {
+      margin-right: 5px;
+    }
+    .actions button {
+      padding-inline: 5px;
+    }
+    .actions {
+      margin: 14px 0;
+    }
+    .actions button {
+      flex: 1 1 42%;
+    }
+    .hero {
+      margin: -15px -15px 0;
+      padding: 18px;
+    }
+    .hero h2 {
+      font-size: 28px;
+    }
+    .B article {
+      padding: 12px 4px;
+      background: none;
+      border: none;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+    }
+    .B h2 {
+      font-size: 27px;
+    }
+    .B ul {
+      list-style: none;
+      padding: 0;
+    }
+    .B li {
+      border-bottom: 1px dashed var(--line);
+      padding: 10px 0;
+    }
+    .C article {
+      border-left: 4px solid var(--accent);
+    }
+    .C ol {
+      list-style: none;
+      padding: 0;
+      counter-reset: step;
+    }
+    .C li {
+      counter-increment: step;
+      padding: 0 0 20px 16px;
+      border-left: 1px solid var(--line);
+    }
+    .C li:before {
+      content: 'Paso ' counter(step);
+      display: block;
+      color: var(--accent);
+      font-weight: bold;
+    }
+    dialog {
+      width: min(100%, 480px);
+      margin: auto auto 0;
+      max-height: 85dvh;
+    }
+    dialog::backdrop {
+      background: #0008;
+    }
+    dialog button,
+    label {
+      display: block;
+      width: 100%;
+      margin: 7px 0;
+      padding: 10px;
+    }
+    #ref button {
+      max-width: 100%;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    progress {
+      accent-color: var(--accent);
+      width: 100%;
+    }
+    @media (min-width: 600px) {
+      .actions button {
+        flex: auto;
+      }
+      dialog {
+        margin: auto;
+      }
+      article {
+        padding: 24px;
+      }
+      .hero {
+        margin: -24px -24px 0;
+        padding: 24px;
+      }
+      h2,
+      .hero h2,
+      .B h2 {
+        font-size: 32px;
+      }
+      .B .body {
+        display: grid;
+        grid-template-columns: 2fr 3fr;
+        gap: 24px;
+      }
+    }
+  </style>
+  <header>
+    <strong>Recipe Chat</strong
+    ><button id="theme" aria-label="Cambiar tema">◐</button>
+  </header>
+  <div id="prompt"></div>
+  <div role="status" id="notice"></div>
+  <main></main>
+  <footer>
+    <div id="ref"></div>
+    <form>
+      <input aria-label="Mensaje" placeholder="Escribe un mensaje" /><button
+        id="send"
+        class="primary"
+      >
+        Enviar
+      </button>
+    </form>
+  </footer>
+  <nav aria-label="Prototipo">
+    <button aria-label="Anterior" onclick="cycle(-1)">‹</button
+    ><b id="variant"></b
+    ><button aria-label="Siguiente" onclick="cycle(1)">›</button>
+    <select aria-label="Escenario" id="scene">
+      <option value="single">Una</option>
+      <option value="batch">Tres</option>
+      <option value="stream">En curso</option>
+      <option value="paused">Pausada</option>
+      <option value="custom">Ajustar</option>
+    </select>
+  </nav>
+  <dialog>
+    <button onclick="this.parentNode.close()">Cerrar ×</button>
+    <section></section>
+  </dialog>
+  <script>
+    const recipes = [
+      [
+        'Tacos de calabacita asada con frijoles negros y crema de aguacate',
+        'Tortillas doradas con verduras ahumadas y una crema fresca de limón.',
+        10,
+        15,
+        [
+          [6, 'tortillas de maíz'],
+          [300, 'g de calabacita'],
+          [180, 'g de frijoles negros cocidos'],
+          [1, 'aguacate'],
+          [1, 'limón'],
+          [1, 'cdita de pimentón ahumado'],
+          [1, 'cda de aceite de oliva']
+        ],
+        [
+          'Corta la calabacita en cubos de 1 cm. Machaca la pulpa del aguacate con el jugo del limón.',
+          'Dora la calabacita con el aceite en una sartén a fuego medio alto durante 8 minutos. Añade el pimentón y los frijoles y cocina 4 minutos más.',
+          'Calienta las tortillas en el comal 30 segundos por lado. Reparte el relleno y termina con la crema.'
+        ]
+      ],
+      [
+        'Sopa de jitomate y albahaca',
+        'Una sopa sedosa con pan crujiente para acompañar.',
+        5,
+        20,
+        [
+          [400, 'g de jitomate'],
+          [10, 'hojas de albahaca'],
+          [2, 'rebanadas de pan'],
+          [250, 'ml de caldo vegetal'],
+          [1, 'cda de aceite']
+        ],
+        [
+          'Pica el jitomate y sofríe con el aceite a fuego medio 5 minutos.',
+          'Agrega el caldo y hierve a fuego bajo 15 minutos. Mientras tanto tuesta el pan 2 minutos por lado.',
+          'Retira del fuego, agrega la albahaca y tritura con batidora de inmersión. Sirve con el pan.'
+        ]
+      ],
+      [
+        'Ensalada de garbanzos con pepino y menta',
+        'Fresca y ácida, con un aderezo de limón batido a mano.',
+        10,
+        0,
+        [
+          [300, 'g de garbanzos cocidos'],
+          [1, 'pepino'],
+          [8, 'hojas de menta'],
+          [1, 'limón'],
+          [2, 'cdas de aceite']
+        ],
+        [
+          'Escurre los garbanzos. Corta el pepino en medias lunas y pica la menta.',
+          'Bate el jugo del limón con el aceite durante 30 segundos. Mezcla con los demás ingredientes y sirve fría.'
+        ]
+      ],
+      [
+        'Tacos de champiñones al ajo',
+        'Champiñones dorados con ajo y cilantro fresco.',
+        5,
+        10,
+        [
+          [6, 'tortillas de maíz'],
+          [300, 'g de champiñones'],
+          [2, 'dientes de ajo'],
+          [1, 'cda de aceite'],
+          [10, 'g de cilantro']
+        ],
+        [
+          'Rebana los champiñones y pica el ajo y el cilantro.',
+          'Dora los champiñones con aceite a fuego medio alto durante 6 minutos. Añade el ajo y cocina 1 minuto.',
+          'Calienta las tortillas en el comal 30 segundos por lado. Rellena y espolvorea el cilantro.'
+        ]
+      ]
+    ]
+    const $ = (s) => document.querySelector(s),
+      modal = $('dialog'),
+      field = $('form input'),
+      params = new URLSearchParams(location.search)
+    let v = Math.max(0, 'ABC'.indexOf(params.get('variant') || 'B')),
+      mode = 0,
+      phase = 5,
+      timer,
+      reference,
+      ids,
+      expanded,
+      saved = new Set(),
+      cooking = new Set(),
+      portions = recipes.map(() => 2),
+      draft = ''
+    function cycle(n) {
+      v = (v + n + 3) % 3
+      const key = 'ABC'[v]
+      params.set('variant', key)
+      history.replaceState(null, '', '?' + params)
+      document.body.classList.remove('A', 'B', 'C')
+      document.body.classList.add(key)
+      $('#variant').textContent = key + ' · ' + ['Ficha', 'Lista', 'Pasos'][v]
+      refresh()
+    }
+    document.onkeydown = (e) => {
+      if (
+        modal.open ||
+        e.target.matches('input,select,textarea,[contenteditable]') ||
+        e.altKey ||
+        e.metaKey
+      )
+        return
+      if (e.key === 'ArrowRight') cycle(1)
+      if (e.key === 'ArrowLeft') cycle(-1)
+    }
+    $('#theme').onclick = () => document.body.classList.toggle('dark')
+    const icons = {
+      Cocinar: 'M5 10h14v7q0 3-3 3H8q-3 0-3-3z M2 12h3m14 0h3M4 7h16M10 4h4',
+      Continuar: 'M6 4l13 8-13 8z',
+      Guardar: 'M5 3h14v18l-7-5-7 5z',
+      Guardada: 'M5 3h14v18l-7-5-7 5z M9 9l2 2 4-4',
+      Ajustar: 'M3 6h4m4 0h10M3 17h10m4 0h4 M7 4h4v4H7z M13 15h4v4h-4z',
+      Más: 'M4 12h.5m7.5 0h.5m7.5 0h.5',
+      Restablecer: 'M4 5v6h6 M4 11a8 8 0 1 1 2 7',
+      'Ver receta': 'M5 9l7 7 7-7',
+      'Ocultar receta': 'M5 15l7-7 7 7',
+      'Otra idea': 'M10 3l2 7 7 2-7 2-2 7-2-7-6-2 6-2zM19 2v5m-2.5-2.5h5',
+      'Terminar receta': 'M6 4l13 8-13 8z',
+      Terminé: 'M3 12l6 6L21 5',
+      'Añadir selección': 'M3 4h3l3 12h10l2-8H7M10 20h1m6 0h1',
+      'Compartir texto': 'M12 15V3m-5 5 5-5 5 5M4 12v9h16v-9',
+      'Copiar receta': 'M8 8h13v13H8zM4 16H3V3h13v1',
+      'En menos tiempo': 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',
+      'Con menos aceite': 'M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2z',
+      'Sustituir un ingrediente': 'M3 7h17l-4-4M21 17H4l4 4',
+      'Cambiar la técnica': 'M5 3v6h6V3M8 3v18M18 21V3q-5 4-4 11h4',
+      'Escribir una pregunta': 'M3 4h18v13H9l-6 4z',
+      Enviar: 'M12 20V4m-7 7 7-7 7 7',
+      Detener: 'M5 5h14v14H5z'
+    }
+    function iconLabel(label) {
+      if (!icons[label]) return label
+      return (
+        '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+        icons[label] +
+        '"/></svg><span>' +
+        label +
+        '</span>'
+      )
+    }
+    function btn(label, fn, cls = '') {
+      return (
+        '<button class="' +
+        cls +
+        '" onclick="' +
+        fn +
+        '">' +
+        iconLabel(label) +
+        '</button>'
+      )
+    }
+    function amounts(i) {
+      return recipes[i][4].map(
+        ([q, u]) => ((q * portions[i]) / 2).toLocaleString('es-MX') + ' ' + u
+      )
+    }
+    function list(items, tag = 'ul') {
+      return (
+        '<' +
+        tag +
+        '>' +
+        items.map((x) => '<li>' + x + '</li>').join('') +
+        '</' +
+        tag +
+        '>'
+      )
+    }
+    function card(i) {
+      const [title, desc, prep, cook, items, steps] = recipes[i],
+        open = expanded.has(i)
+      const heading = '<h2>' + title + '</h2>',
+        meta =
+          '<div class="meta">' +
+          (prep + cook) +
+          ' min · ' +
+          portions[i] +
+          ' pers. · Fácil</div>'
+      const summary = '<p>' + desc + '</p>' + meta
+      const ingredients =
+          '<div><h3>Ingredientes</h3>' + list(amounts(i)) + '</div>',
+        instructions =
+          '<div><h3>Preparación</h3>' + list(steps, 'ol') + '</div>'
+      const key =
+        '<small>' +
+        items
+          .slice(0, 3)
+          .map((x) => x[1].replace(/^(g de |hojas de |rebanadas de )/, ''))
+          .join(' · ') +
+        '</small>'
+      const actions =
+        '<div class="actions row">' +
+        btn(
+          cooking.has(i) ? 'Continuar' : 'Cocinar',
+          'cookMode(' + i + ')',
+          'primary'
+        ) +
+        btn(saved.has(i) ? 'Guardada' : 'Guardar', 'save(' + i + ')') +
+        btn('Ajustar', 'custom(' + i + ')') +
+        btn('Más', 'more(' + i + ')') +
+        '</div>'
+      const scale =
+        '<small>Preparar ' +
+        prep +
+        ' min · Cocinar ' +
+        cook +
+        ' min</small><div class="row">' +
+        btn('−', 'scale(' + i + ',-1)') +
+        portions[i] +
+        ' pers.' +
+        btn('+', 'scale(' + i + ',1)') +
+        btn('Restablecer', 'scale(' + i + ',0)') +
+        '</div>'
+      const toggle =
+        ids.length > 1
+          ? btn(open ? 'Ocultar receta' : 'Ver receta', 'toggle(' + i + ')')
+          : ''
+      const label = '<span class="kicker">Receta 0' + (i + 1) + '</span>'
+      if (v === 0)
+        return (
+          '<div class="hero">' +
+          heading +
+          summary +
+          (open ? '' : key) +
+          '</div>' +
+          actions +
+          toggle +
+          (open ? scale + ingredients + instructions : '')
+        )
+      if (v === 1)
+        return (
+          label +
+          heading +
+          summary +
+          (open ? scale : key) +
+          '<div class="row">' +
+          toggle +
+          '</div>' +
+          (open
+            ? '<div class="body">' + ingredients + instructions + '</div>'
+            : '') +
+          actions
+        )
+      return (
+        label +
+        meta +
+        heading +
+        '<p>' +
+        desc +
+        '</p>' +
+        (open ? '' : key) +
+        toggle +
+        actions +
+        (open ? scale + instructions + ingredients : '')
+      )
+    }
+    function render() {
+      const [title, desc, prep, cook] = recipes[1]
+      let html = ids.map((i) => '<article>' + card(i) + '</article>').join('')
+      if (phase < 5)
+        html +=
+          '<article><div class="kicker">' +
+          (timer ? 'Preparando' : 'Incompleta') +
+          ' · 2 de 3</div><progress max="5" value="' +
+          phase +
+          '"></progress>' +
+          (phase ? '<h2>' + title + '</h2>' + desc : '') +
+          (phase >= 2
+            ? '<p>' + (prep + cook) + ' min · 2 pers. · Fácil</p>'
+            : '') +
+          (phase >= 3 ? list(amounts(1)) : '') +
+          (phase >= 4 ? list(recipes[1][5].slice(0, 2), 'ol') : '') +
+          (timer ? '' : '<p>' + btn('Terminar receta', 'stream()') + '</p>') +
+          '</article>'
+      else if (!ids.includes(3)) html += btn('Otra idea', 'another()')
+      $('main').innerHTML = html
+      $('#send').innerHTML = iconLabel(timer ? 'Detener' : 'Enviar')
+    }
+    function refresh() {
+      const active = document.activeElement.getAttribute('onclick')
+      render()
+      if (active)
+        $('main')
+          .querySelector('[onclick="' + active + '"]')
+          ?.focus({ preventScroll: true })
+    }
+    function toggle(i) {
+      expanded.has(i) ? expanded.delete(i) : expanded.add(i)
+      refresh()
+    }
+    function scale(i, n) {
+      portions[i] = n ? Math.max(1, portions[i] + n) : 2
+      refresh()
+    }
+    function stream() {
+      timer = setInterval(() => {
+        const following =
+          document.documentElement.scrollHeight - scrollY - innerHeight < 120
+        if (++phase === 5) {
+          clearInterval(timer)
+          timer = null
+          ids = [0, 1, 2]
+          $('#notice').textContent = 'Tres recetas listas'
+        }
+        refresh()
+        if (following) scrollTo(0, document.documentElement.scrollHeight)
+      }, 2200)
+      $('#notice').textContent = 'Preparando la segunda receta…'
+      render()
+    }
+    function start() {
+      clearInterval(timer)
+      timer = null
+      mode = $('#scene').value
+      ids = mode === 'batch' ? [0, 1, 2] : [0]
+      expanded = new Set(mode === 'single' || mode === 'custom' ? [0] : [])
+      phase = { stream: 0, paused: 3 }[mode] ?? 5
+      $('#prompt').textContent =
+        mode === 'single' || mode === 'custom'
+          ? 'Tacos de verduras ahumadas'
+          : 'Dame tres cenas vegetarianas'
+      $('#notice').textContent = ''
+      attach(null)
+      scrollTo(0, 0)
+      if (mode === 'stream') stream()
+      else render()
+      if (phase < 5) $('article:last-child').scrollIntoView()
+      if (mode === 'custom') custom(0)
+    }
+    $('#scene').onchange = start
+    function show(html) {
+      $('section').innerHTML = html
+      modal.showModal()
+    }
+    function save(i) {
+      if (saved.has(i))
+        return show(
+          '<h2>' +
+            recipes[i][0] +
+            '</h2>' +
+            list(amounts(i)) +
+            list(recipes[i][5], 'ol')
+        )
+      saved.add(i)
+      refresh()
+    }
+    function cookMode(i) {
+      cooking.add(i)
+      refresh()
+      show(
+        '<h2>' +
+          recipes[i][0] +
+          '</h2>' +
+          list(recipes[i][5], 'ol') +
+          list(amounts(i)) +
+          btn('Terminé', 'finish(' + i + ')', 'primary')
+      )
+    }
+    function finish(i) {
+      modal.close()
+      cooking.delete(i)
+      refresh()
+    }
+    function more(i) {
+      show(
+        '<h2>Lista de compras</h2>' +
+          amounts(i)
+            .map((x) => '<label><input type="checkbox"> ' + x + '</label>')
+            .join('') +
+          btn('Añadir selección', 'shopping()', 'primary') +
+          btn('Compartir texto', 'shareText(' + i + ')') +
+          btn('Copiar receta', 'copyRecipe(' + i + ')')
+      )
+    }
+    function shopping() {
+      show(
+        '<h2>Selección simulada</h2>' +
+          list(
+            [...$('section').querySelectorAll(':checked')].map(
+              (x) => x.parentNode.textContent
+            )
+          )
+      )
+    }
+    function plain(i) {
+      return [recipes[i][0], ...amounts(i), ...recipes[i][5]].join('\n')
+    }
+    function shareText(i) {
+      show('<h2>Texto para compartir</h2>' + plain(i).replaceAll('\n', '<br>'))
+    }
+    async function copyRecipe(i) {
+      await navigator.clipboard.writeText(plain(i))
+      show('Receta copiada')
+    }
+    function custom(i) {
+      show(
+        '<h2>Ajustar receta</h2>' +
+          recipes[i][0] +
+          [
+            'En menos tiempo',
+            'Con menos aceite',
+            'Sustituir un ingrediente',
+            'Cambiar la técnica',
+            'Escribir una pregunta'
+          ]
+            .map((x, n) => btn(x, 'choose(' + i + ',' + n + ',this)'))
+            .join('')
+      )
+    }
+    function attach(i) {
+      if (reference == null && i != null) draft = field.value
+      if (reference != null && i == null) field.value = draft
+      reference = i
+      $('#ref').innerHTML =
+        i == null ? '' : btn('× ' + recipes[i][0], 'attach(null)')
+    }
+    function choose(i, n, b) {
+      modal.close()
+      attach(i)
+      field.value = n < 4 ? b.textContent : ''
+      field.focus()
+    }
+    function another() {
+      ids.push(3)
+      expanded.add(3)
+      render()
+      $('article:last-child button').focus()
+      $('article:last-child').scrollIntoView()
+    }
+    $('form').onsubmit = (e) => {
+      e.preventDefault()
+      if (timer) {
+        clearInterval(timer)
+        timer = null
+        $('#notice').textContent = 'Respuesta interrumpida'
+        render()
+        return
+      }
+      if (field.value.trim()) {
+        show(
+          '<h2>Vista previa del mensaje</h2>' +
+            (reference == null ? '' : recipes[reference][0]) +
+            '<p></p>'
+        )
+        $('section p').textContent = field.value
+      }
+    }
+    start()
+    cycle(0)
+  </script>
+</html>
