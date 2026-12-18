@@ -1,0 +1,1 @@
+-- Data-only migration. Keep the custom RecipeVector HNSW index intact.
