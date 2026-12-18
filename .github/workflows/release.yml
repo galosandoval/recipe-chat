@@ -1,0 +1,32 @@
+name: Stable release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && vars.RELEASES_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix .github/release --ignore-scripts
+      - run: node .github/release/run.mjs
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          ALLOW_V2: ${{ vars.ALLOW_V2 }}
